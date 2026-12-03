@@ -7,6 +7,8 @@ export interface EnemyTemplate {
   hp: number;
   elite?: boolean;
   boss?: boolean;
+  ruleMaker?: boolean;
+  act: 1 | 2 | 3;
   title: string;
   pattern: EnemyIntent[];
 }
@@ -26,17 +28,40 @@ const multi = (value: number, hits: number, label: string): EnemyIntent => ({
   desc: `피해 ${value} × ${hits}회`,
 });
 
+const block = (value: number, label: string): EnemyIntent => ({
+  kind: "block",
+  value,
+  label,
+  desc: `방어도 ${value}`,
+});
+
+const buff = (value: number, label: string): EnemyIntent => ({
+  kind: "buff",
+  value,
+  label,
+  desc: `방어도 ${value} · 약화 해제`,
+});
+
+const debuff = (value: number, label: string): EnemyIntent => ({
+  kind: "debuff",
+  value,
+  label,
+  desc: `플레이어 약화 ${value}`,
+});
+
 export const ENEMIES: Record<string, EnemyTemplate> = {
+  /* ─────────── 1막 · 외곽 폐허 ─────────── */
   doll: {
     key: "doll",
     name: "글리치 인형",
     title: "도파민을 삼킨 솔로몬의 인형",
     sprite: "/sprites/enemy_mob.png",
-    hp: 46,
+    act: 1,
+    hp: 44,
     pattern: [
       atk(8, "글리치 슬램"),
       multi(4, 2, "이중 스티치"),
-      { kind: "block", value: 7, label: "재봉질", desc: "방어도 7" },
+      block(6, "재봉질"),
       atk(11, "광란의 웃음"),
     ],
   },
@@ -45,10 +70,11 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     name: "스크롤 마귀",
     title: "알고리즘에 굶주린 잔해",
     sprite: "/sprites/enemy_mob.png",
-    hp: 38,
+    act: 1,
+    hp: 36,
     pattern: [
       atk(6, "스크롤 찢기"),
-      { kind: "debuff", value: 1, label: "알고리즘 오염", desc: "플레이어 약화 1" },
+      debuff(1, "알고리즘 오염"),
       atk(10, "무한 스크롤"),
     ],
   },
@@ -57,34 +83,166 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     name: "야망",
     title: "엘리트 · AIM-01 스트라이커",
     sprite: "/sprites/enemy_elite.png",
-    hp: 138,
+    act: 1,
+    hp: 124,
     elite: true,
     pattern: [
       atk(11, "저격"),
       multi(5, 3, "연사"),
-      { kind: "block", value: 12, label: "재장전", desc: "방어도 12" },
-      atk(18, "관통 사격"),
+      block(10, "재장전"),
+      atk(17, "관통 사격"),
     ],
   },
-  boss: {
-    key: "boss",
+  boss_solomon: {
+    key: "boss_solomon",
+    name: "솔로몬",
+    title: "1막 보스 · 도파민 인형술사",
+    sprite: "/sprites/boss_solomon.png",
+    act: 1,
+    hp: 172,
+    boss: true,
+    pattern: [
+      atk(12, "실타래 참격"),
+      multi(5, 3, "인형들의 합창"),
+      buff(12, "인형 극장 개막"),
+      atk(19, "도파민 매듭"),
+    ],
+  },
+
+  /* ─────────── 2막 · 네온 알고리즘 도심 ─────────── */
+  neon_crawler: {
+    key: "neon_crawler",
+    name: "네온 크롤러",
+    title: "광고판을 기어다니는 알고리즘 벌레",
+    sprite: "/sprites/enemy_act2_a.png",
+    act: 2,
+    hp: 58,
+    pattern: [
+      atk(10, "네온 물기"),
+      multi(5, 2, "픽셀 산란"),
+      block(9, "신호 대기"),
+      atk(13, "형광 독침"),
+    ],
+  },
+  algo_hound: {
+    key: "algo_hound",
+    name: "알고리즘 하운드",
+    title: "추천 피드를 쫓는 사냥개",
+    sprite: "/sprites/enemy_act2_b.png",
+    act: 2,
+    hp: 52,
+    pattern: [
+      atk(9, "피드 추적"),
+      debuff(1, "알고리즘 오염"),
+      multi(5, 2, "연쇄 클릭"),
+    ],
+  },
+  act2_elite: {
+    key: "act2_elite",
+    name: "넥서스 집행자",
+    title: "엘리트 · 도심 통제 프로토콜",
+    sprite: "/sprites/enemy_act2_elite.png",
+    act: 2,
+    hp: 158,
+    elite: true,
+    pattern: [
+      atk(14, "통제 사격"),
+      multi(6, 3, "그리드 락"),
+      buff(14, "프로토콜 갱신"),
+      atk(21, "강제 퇴거"),
+    ],
+  },
+  boss_ambition: {
+    key: "boss_ambition",
+    name: "야망 Mk.II",
+    title: "2막 보스 · 심판관",
+    sprite: "/sprites/boss_ambition.png",
+    act: 2,
+    hp: 290,
+    boss: true,
+    pattern: [
+      atk(16, "판결의 철퇴"),
+      multi(7, 3, "삼단 선고"),
+      buff(18, "법정 개정"),
+      atk(24, "최종 판결"),
+    ],
+  },
+
+  /* ─────────── 3막 · 룰브레이커의 왕좌 ─────────── */
+  rule_shard: {
+    key: "rule_shard",
+    name: "룰 파편",
+    title: "부서진 규칙의 날카로운 조각",
+    sprite: "/sprites/enemy_act3_a.png",
+    act: 3,
+    hp: 76,
+    pattern: [
+      atk(13, "조항 베기"),
+      multi(6, 2, "규칙 파열"),
+      atk(16, "예외 처리"),
+    ],
+  },
+  clause_golem: {
+    key: "clause_golem",
+    name: "조항 골렘",
+    title: "계약서로 빚어진 수호자",
+    sprite: "/sprites/enemy_act3_b.png",
+    act: 3,
+    hp: 88,
+    pattern: [
+      block(14, "방어 조항"),
+      atk(15, "위약금 강타"),
+      debuff(2, "면책 조항"),
+      multi(7, 2, "연대 보증"),
+    ],
+  },
+  act3_elite: {
+    key: "act3_elite",
+    name: "조항 집행자",
+    title: "엘리트 · 최종 조항의 집행자",
+    sprite: "/sprites/enemy_act3_elite.png",
+    act: 3,
+    hp: 228,
+    elite: true,
+    pattern: [
+      atk(18, "집행 선고"),
+      multi(7, 3, "삼중 압류"),
+      buff(20, "규칙 동결"),
+      atk(27, "파산 선고"),
+    ],
+  },
+  boss_mystery: {
+    key: "boss_mystery",
     name: "Mystery",
     title: "최종 보스 · 규칙파괴자",
     sprite: "/sprites/mystery_boss.png",
-    hp: 198,
+    act: 3,
+    hp: 440,
     boss: true,
+    ruleMaker: true,
     pattern: [
-      atk(12, "룰 브레이크 슬래시"),
-      multi(5, 3, "가시 왕관"),
-      { kind: "buff", value: 14, label: "규칙 개정", desc: "방어도 14 · 약화 해제" },
-      atk(20, "최종 조항"),
+      atk(15, "룰 브레이크 슬래시"),
+      multi(6, 3, "가시 왕관"),
+      buff(16, "규칙 개정"),
+      atk(23, "최종 조항"),
     ],
   },
 };
 
-export const FLOOR_ENEMIES: Record<number, string[]> = {
-  1: ["doll"],
-  2: ["doll", "imp"],
-  4: ["elite"],
-  5: ["boss"],
+export const ACT_MOB_POOLS: Record<1 | 2 | 3, string[][]> = {
+  1: [["doll"], ["imp"], ["doll", "imp"]],
+  2: [["neon_crawler"], ["algo_hound"], ["neon_crawler", "algo_hound"]],
+  3: [["rule_shard"], ["clause_golem"], ["rule_shard", "clause_golem"]],
+};
+
+export const ACT_ELITES: Record<1 | 2 | 3, string> = {
+  1: "elite",
+  2: "act2_elite",
+  3: "act3_elite",
+};
+
+export const ACT_BOSSES: Record<1 | 2 | 3, string> = {
+  1: "boss_solomon",
+  2: "boss_ambition",
+  3: "boss_mystery",
 };

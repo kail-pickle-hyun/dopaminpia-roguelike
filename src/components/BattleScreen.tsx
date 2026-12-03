@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import CardView from "./CardView";
-import { CARDS } from "@/game/cards";
+import { CARDS, cardBaseCost } from "@/game/cards";
 import { CHARACTERS } from "@/game/characters";
 import { effectiveCost, POISON_SWEET_SPOT } from "@/game/engine";
+import { POTIONS } from "@/game/potions";
+import { RELICS, RELIC_ICON } from "@/game/relics";
 import type { CardDef, CardInstance, CombatState, Enemy } from "@/game/types";
 import { Meter } from "./ui";
 
@@ -49,23 +51,31 @@ export default function BattleScreen({
   combat,
   charId,
   floorLabel,
+  actLabel,
   onPlay,
   onEndTurn,
   onOpenDeck,
+  onUsePotion,
+  onDiscardPotion,
   onMute,
   muted,
 }: {
   combat: CombatState;
   charId: string;
   floorLabel: string;
+  actLabel: string;
   onPlay: (handIndex: number, target?: number) => void;
   onEndTurn: () => void;
   onOpenDeck: (cards: CardInstance[], title: string) => void;
+  onUsePotion: (index: number, target?: number) => void;
+  onDiscardPotion: (index: number) => void;
   onMute: () => void;
   muted: boolean;
 }) {
   const char = CHARACTERS.find((c) => c.id === charId)!;
   const [selected, setSelected] = useState<number | null>(null);
+  const [potionPending, setPotionPending] = useState<number | null>(null);
+  const [relicInfo, setRelicInfo] = useState(false);
   const [floats, setFloats] = useState<FloatText[]>([]);
   const [hitEnemies, setHitEnemies] = useState<Record<string, number>>({});
   const [playerHit, setPlayerHit] = useState(0);
@@ -86,7 +96,6 @@ export default function BattleScreen({
     const hits: Record<string, number> = {};
     const lunges: Record<string, number> = {};
     let ph = 0;
-    let lungeMe = 0;
     let fl = 0;
     for (const f of fresh) {
       if (f.kind === "hit" && f.enemyKey && f.amount) {
@@ -107,6 +116,8 @@ export default function BattleScreen({
         next.push({ id: f.id, text: "성공!", color: "#f0b429", where: "player" });
       } else if (f.kind === "invest_fail") {
         next.push({ id: f.id, text: "실패…", color: "#8b8fa3", where: "player" });
+      } else if (f.kind === "potion" && f.text) {
+        next.push({ id: f.id, text: f.text, color: "#e9d5ff", where: "player" });
       } else if (f.kind === "transform") {
         fl = Date.now();
       }
@@ -115,15 +126,15 @@ export default function BattleScreen({
     if (Object.keys(hits).length) setHitEnemies((prev) => ({ ...prev, ...hits }));
     if (Object.keys(lunges).length) setEnemyLunge((prev) => ({ ...prev, ...lunges }));
     if (ph) setPlayerHit(ph);
-    if (lungeMe) setPlayerLunge(lungeMe);
     if (fl) setFlash(fl);
     const t = setTimeout(() => setFloats((prev) => prev.filter((f) => !next.some((n) => n.id === f.id))), 950);
     return () => clearTimeout(t);
   }, [combat.fx]);
 
-  // 턴이 넘어가면 손패가 바뀌므로 선택을 해제한다(엉뚱한 카드가 선택된 채로 남지 않도록)
+  // 턴이 넘어가면 손패가 바뀌므로 선택을 해제한다
   useEffect(() => {
     setSelected(null);
+    setPotionPending(null);
   }, [combat.turn, combat.phase]);
 
   const now = Date.now();
@@ -135,7 +146,7 @@ export default function BattleScreen({
     if (!inst) return;
     const def = CARDS[inst.id];
     if (!def) return;
-    if (combat.player.energy < effectiveCost(combat, def)) return;
+    if (combat.player.energy < effectiveCost(combat, def, inst.upgraded)) return;
     if (def.type === "attack") setPlayerLunge(Date.now());
     onPlay(index, target);
     setSelected(null);
@@ -146,23 +157,42 @@ export default function BattleScreen({
     const def = inst ? CARDS[inst.id] : undefined;
     if (!def) return;
     if (combat.phase !== "player") return;
-    if (combat.player.energy < effectiveCost(combat, def)) {
+    if (combat.player.energy < effectiveCost(combat, def, inst.upgraded)) {
       setSelected(null);
       return;
     }
-    // 같은 카드를 한 번 더 탭하면 사용한다(대상은 현재 지정된 적, 없으면 살아있는 적).
     if (selected === index) {
       play(index, combat.target);
       return;
     }
-    // 첫 탭은 항상 '선택' — 무엇이 선택됐고 다음에 무엇을 할지 안내한다.
     setSelected(index);
   };
 
   const clickEnemy = (idx: number) => {
+    if (potionPending !== null) {
+      onUsePotion(potionPending, idx);
+      setPotionPending(null);
+      return;
+    }
     if (selected !== null && targeting) {
       play(selected, idx);
     }
+  };
+
+  const clickPotion = (idx: number) => {
+    const id = combat.potions[idx];
+    const def = id ? POTIONS[id] : undefined;
+    if (!def || combat.phase !== "player") return;
+    const target = def.ops.some((o) => o.target);
+    if (target) {
+      if (potionPending === idx) setPotionPending(null);
+      else {
+        setPotionPending(idx);
+        setSelected(null);
+      }
+      return;
+    }
+    onUsePotion(idx);
   };
 
   const poisonStacks = combat.enemies[combat.target]?.poison ?? 0;
@@ -225,21 +255,25 @@ export default function BattleScreen({
   const rule = combat.rules[0];
   const latestLog = combat.log.length > 0 ? combat.log[combat.log.length - 1] : null;
   const selectedName = selectedDef ? selectedDef.name + (combat.hand[selected!]?.upgraded ? "+" : "") : "";
+  const pendingPotion = potionPending !== null ? POTIONS[combat.potions[potionPending]] : undefined;
 
   return (
     <div className="relative h-[100svh] w-full select-none overflow-hidden">
-      {/* 배경 */}
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)", filter: "brightness(0.6)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.7) 0%, rgba(11,12,20,0.2) 35%, rgba(11,12,20,0.92) 100%)" }} />
 
       {flash ? <div className="anim-flash pointer-events-none absolute inset-0 z-40 bg-white" /> : null}
 
-      {/* 하단 64px은 Netlify 무료 플랜 배지(우하단 고정, 모바일 188×64)가 덮는 영역 —
-          턴 종료 버튼과 손패가 배지 아래로 들어가지 않도록 비워 둔다. */}
+      {/* 하단 64px은 Netlify 배지(모바일 188×64)가 덮는 영역 — 컨트롤을 올려 둔다. */}
       <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-[64px] sm:px-4">
-        {/* 상단 바 */}
+        {/* 상단 바 + 유물 바 */}
         <div data-ui="topbar" className="flex shrink-0 items-center justify-between gap-2 py-1.5">
-          <div className="min-w-0 truncate text-[11px] text-white/55">{floorLabel}</div>
+          <div className="min-w-0">
+            <div className="truncate text-[9px] uppercase tracking-[0.16em]" style={{ color: "#c084fc" }}>
+              {actLabel}
+            </div>
+            <div className="truncate text-[11px] text-white/60">{floorLabel}</div>
+          </div>
           <div className="flex items-center gap-1">
             <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={() => setShowLog((v) => !v)}>
               로그
@@ -250,7 +284,30 @@ export default function BattleScreen({
           </div>
         </div>
 
-        {/* 규칙 배너 — 모바일에서도 이름과 설명이 함께 보인다 */}
+        {/* 유물 아이콘 바 — 탭하면 설명 모달 */}
+        <div data-ui="relicbar" className="mb-1 flex shrink-0 items-center gap-1 overflow-x-auto pb-[2px]">
+          <button
+            className="shrink-0 px-1.5 py-[2px] text-[9px] font-bold"
+            style={{ background: "rgba(240,180,41,0.12)", boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.4)", color: "#f0b429" }}
+            onClick={() => setRelicInfo(true)}
+            aria-label="유물 설명"
+          >
+            ★ {combat.relics.length}
+          </button>
+          {combat.relics.map((id, i) => (
+            <button
+              key={`${id}-${i}`}
+              className="shrink-0 px-1 text-[13px] leading-none"
+              style={{ height: 22, boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.35)", background: "rgba(18,19,31,0.75)" }}
+              title={`${RELICS[id]?.name ?? id}: ${RELICS[id]?.desc ?? ""}`}
+              onClick={() => setRelicInfo(true)}
+            >
+              {RELIC_ICON[id] ?? "★"}
+            </button>
+          ))}
+        </div>
+
+        {/* 규칙 배너 */}
         {rule ? (
           <div
             data-ui="banner"
@@ -282,18 +339,20 @@ export default function BattleScreen({
                 </div>
                 <div className="mx-auto w-[104px] sm:w-[118px]">
                   <Meter value={combat.player.hp} max={combat.player.maxHp} color="#e0354f" label="HP" height={8} />
-                  {combat.player.block > 0 ? <div className="mt-[2px] text-[10px] text-[#7dd3fc]">🛡 {combat.player.block}</div> : null}
+                  <div className="mt-[2px] flex min-h-[13px] justify-center gap-1 text-[10px]">
+                    {combat.player.block > 0 ? <span className="text-[#7dd3fc]">🛡 {combat.player.block}</span> : null}
+                    {combat.player.strength > 0 ? <span className="text-[#f0b429]">💪{combat.player.strength}</span> : null}
+                  </div>
                 </div>
               </div>
               <div
                 className={`relative ${playerHit && now - playerHit < 320 ? "anim-hit" : ""} ${combat.titan > 0 ? "anim-pulse" : ""}`}
                 style={{ transform: playerLunge && now - playerLunge < 320 ? "translateX(18px)" : undefined, transition: "transform 300ms" }}
               >
-                {char.titanSprite ? <img src={char.titanSprite} alt="" aria-hidden className="pointer-events-none absolute h-0 w-0 opacity-0" /> : null}
                 <img
                   src={sprite}
                   alt={char.name}
-                  className="pixel h-[158px] w-auto object-contain sm:h-[190px]"
+                  className="pixel h-[150px] w-auto object-contain sm:h-[190px]"
                   style={{ filter: `drop-shadow(0 0 14px ${combat.titan > 0 ? "#a855f7" : char.accent}66)` }}
                 />
                 {floats
@@ -310,20 +369,21 @@ export default function BattleScreen({
             <div className="flex min-w-0 items-end justify-end gap-1.5 sm:gap-5">
               {combat.enemies.map((enemy, idx) => {
                 const isTarget = combat.target === idx && !enemy.dead;
+                const highlight = (targeting || potionPending !== null) && !enemy.dead;
                 return (
                   <div key={enemy.key} className="flex min-w-0 flex-col items-center">
                     {!enemy.dead ? <IntentBadge enemy={enemy} /> : <div className="h-[34px]" />}
                     <button
-                      className={`relative mt-1 bg-transparent ${targeting && !enemy.dead ? "cursor-pointer" : ""}`}
+                      className={`relative mt-1 bg-transparent ${highlight ? "cursor-pointer" : ""}`}
                       onClick={() => clickEnemy(idx)}
                       aria-label={`${enemy.name} 선택`}
                     >
                       <img
                         src={enemy.sprite}
                         alt={enemy.name}
-                        className={`pixel w-auto object-contain transition-opacity ${enemy.boss ? "h-[182px] sm:h-[215px]" : "h-[136px] sm:h-[160px]"} ${enemy.dead ? "opacity-25 grayscale" : ""} ${
+                        className={`pixel w-auto object-contain transition-opacity ${enemy.boss ? "h-[172px] sm:h-[215px]" : "h-[128px] sm:h-[160px]"} ${enemy.dead ? "opacity-25 grayscale" : ""} ${
                           hitEnemies[enemy.key] && now - hitEnemies[enemy.key] < 320 ? "anim-hit" : ""
-                        } ${targeting && !enemy.dead ? "anim-pulse" : ""}`}
+                        } ${highlight ? "anim-pulse" : ""}`}
                         style={{
                           filter: enemy.boss
                             ? "drop-shadow(0 0 16px rgba(224,53,79,0.6))"
@@ -340,14 +400,15 @@ export default function BattleScreen({
                             {f.text}
                           </div>
                         ))}
-                      {targeting && !enemy.dead ? (
-                        <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 0 2px rgba(240,180,41,0.75)" }} />
-                      ) : null}
+                      {highlight ? <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 0 2px rgba(240,180,41,0.75)" }} /> : null}
                       {isTarget && combat.enemies.length > 1 ? <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] text-amber-300">▼</div> : null}
                     </button>
                     <div className="mt-1 w-[78px] text-center sm:w-[110px]">
                       <div className="truncate text-[10px] text-white/70">{enemy.name}</div>
                       <Meter value={enemy.hp} max={enemy.maxHp} color={enemy.boss ? "#e0354f" : "#f0b429"} height={7} />
+                      <div className="font-arcade text-[8px] text-white/50">
+                        {enemy.hp}/{enemy.maxHp}
+                      </div>
                       <div className="flex min-h-[12px] justify-center gap-1 text-[9px] text-white/50">
                         {enemy.block > 0 ? <span className="text-[#7dd3fc]">🛡{enemy.block}</span> : null}
                         {enemy.poison > 0 ? <span className="text-toxic">☠{enemy.poison}</span> : null}
@@ -385,7 +446,7 @@ export default function BattleScreen({
           ) : null}
         </div>
 
-        {/* 상태/자원 — 모바일에서도 한 줄로 유지 */}
+        {/* 상태/자원 */}
         <div data-ui="status" className="pixel-frame mb-1 flex shrink-0 items-center gap-2 px-2 py-1.5">
           <div
             className="font-arcade flex h-9 w-9 shrink-0 items-center justify-center text-[14px] sm:h-10 sm:w-10"
@@ -407,18 +468,66 @@ export default function BattleScreen({
             <button className="btn-pixel btn-ghost px-1.5 py-[3px] text-[9px] sm:text-[10px]" onClick={() => onOpenDeck(combat.discardPile, "버린 더미")} aria-label="버린 더미">
               버림 {combat.discardPile.length}
             </button>
-            {combat.exhaustPile.length > 0 ? (
-              <button className="btn-pixel btn-ghost px-1.5 py-[3px] text-[9px] sm:text-[10px]" onClick={() => onOpenDeck(combat.exhaustPile, "소모된 카드")} aria-label="소모된 카드">
-                소모 {combat.exhaustPile.length}
-              </button>
-            ) : null}
           </div>
         </div>
 
-        {/* 선택 안내 — 카드 바로 위에서 다음 동작을 알려준다 */}
-        {selected !== null && selectedDef ? (
+        {/* 포션 슬롯 */}
+        <div data-ui="potionbar" className="mb-1 flex shrink-0 items-center gap-1.5 px-0.5">
+          <div className="flex min-w-0 flex-1 gap-1">
+          {Array.from({ length: combat.potionSlots }, (_, i) => {
+            const id = combat.potions[i];
+            const def = id ? POTIONS[id] : undefined;
+            const pending = potionPending === i;
+            return (
+              <div key={i} className="relative min-w-0 flex-1">
+                <button
+                  className="flex h-8 w-full items-center gap-1 px-1 text-left text-[9px] leading-tight sm:text-[9.5px]"
+                  style={{
+                    background: def ? `${def.color}18` : "rgba(18,19,31,0.6)",
+                    boxShadow: `inset 0 0 0 1px ${pending ? "#f0b429" : def ? `${def.color}88` : "#2c2d45"}`,
+                    color: def ? def.color : "#4b4d68",
+                  }}
+                  onClick={() => (def ? clickPotion(i) : undefined)}
+                  disabled={!def || combat.phase !== "player"}
+                  title={def ? `${def.name} — ${def.desc}` : "빈 포션 슬롯"}
+                >
+                  <span className="text-[14px] leading-none">{def ? def.icon : "＋"}</span>
+                  <span className="min-w-0 flex-1 truncate">{def ? def.short : "비어 있음"}</span>
+                </button>
+                {def ? (
+                  <button
+                    className="absolute -right-1 -top-1 flex h-[15px] w-[15px] items-center justify-center text-[9px] leading-none"
+                    style={{ background: "#2a0e18", boxShadow: "inset 0 0 0 1px #e0354f88", color: "#ff8fa3" }}
+                    onClick={() => onDiscardPotion(i)}
+                    aria-label={`${def.name} 버리기`}
+                  >
+                    ✕
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+          </div>
+          <span className="shrink-0 text-[9px] text-white/30">
+            {combat.potions.length}/{combat.potionSlots}
+          </span>
+        </div>
+
+        {/* 선택 안내 */}
+        {pendingPotion ? (
+          <div data-ui="hint" className="mb-1 flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11px] leading-none" style={{ background: `${pendingPotion.color}24`, boxShadow: `inset 0 0 0 1px ${pendingPotion.color}99` }}>
+            <span className="font-arcade text-[8px]" style={{ color: pendingPotion.color }}>
+              TARGET
+            </span>
+            <span className="min-w-0 flex-1 truncate text-white/85">{pendingPotion.name}</span>
+            <span className="anim-blink" style={{ color: pendingPotion.color }}>
+              적을 탭해 포션 사용
+            </span>
+          </div>
+        ) : selected !== null && selectedDef ? (
           <div
-            data-ui="hint" className="mb-1 flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11px] leading-none"
+            data-ui="hint"
+            className="mb-1 flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11px] leading-none"
             style={{
               background: targeting ? "rgba(240,180,41,0.16)" : "rgba(168,85,247,0.16)",
               boxShadow: `inset 0 0 0 1px ${targeting ? "rgba(240,180,41,0.65)" : "rgba(168,85,247,0.65)"}`,
@@ -439,7 +548,7 @@ export default function BattleScreen({
           <div data-ui="hand" className="hand-scroll flex min-w-0 flex-1 items-end gap-1.5 pb-1">
             {combat.hand.map((inst, idx) => {
               const def = CARDS[inst.id];
-              const cost = def ? effectiveCost(combat, def) : 0;
+              const cost = def ? effectiveCost(combat, def, inst.upgraded) : 0;
               const playable = !!def && combat.player.energy >= cost && combat.phase === "player";
               return (
                 <CardView
@@ -447,7 +556,7 @@ export default function BattleScreen({
                   card={inst}
                   playable={playable}
                   selected={selected === idx}
-                  costOverride={def && cost !== def.cost ? cost : undefined}
+                  costOverride={def && cost !== cardBaseCost(def, inst.upgraded) ? cost : undefined}
                   onClick={() => clickCard(idx)}
                 />
               );
@@ -460,11 +569,38 @@ export default function BattleScreen({
               턴 종료
             </button>
             <div className="text-center text-[9px] leading-tight text-white/35">
-              {targeting ? "적 탭" : selected !== null ? "한 번 더 탭" : "카드 2번 탭"}
+              {pendingPotion ? "적 탭" : targeting ? "적 탭" : selected !== null ? "한 번 더 탭" : "카드 2번 탭"}
             </div>
           </div>
         </div>
       </div>
+
+      {/* 유물 설명 모달 */}
+      {relicInfo ? (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-3" onClick={() => setRelicInfo(false)}>
+          <div className="pixel-frame max-h-[80svh] w-full max-w-md overflow-y-auto p-3" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-white">보유 유물 ({combat.relics.length})</h3>
+              <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={() => setRelicInfo(false)}>
+                닫기 ✕
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {combat.relics.map((id, i) => (
+                <div key={`${id}-m${i}`} className="flex gap-2 px-2 py-1.5" style={{ background: "rgba(240,180,41,0.06)", boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.28)" }}>
+                  <span className="text-[16px] leading-none">{RELIC_ICON[id] ?? "★"}</span>
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-bold" style={{ color: "#f0b429" }}>
+                      {RELICS[id]?.name ?? id}
+                    </div>
+                    <div className="text-[10.5px] leading-snug text-white/65">{RELICS[id]?.desc}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

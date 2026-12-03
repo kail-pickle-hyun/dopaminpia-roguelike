@@ -1,8 +1,8 @@
 import type { CardDef } from "./types";
 
 /**
- * 카드 데이터. 수치는 1차 프로토타입 밸런스.
- * 업그레이드(+)는 엔진이 피해/방어 +3, 중독 +1 을 더한다.
+ * 카드 데이터. base 수치는 3막 확장 밸런스 기준.
+ * 각 카드의 up 은 강화(+) 시 교체되는 효과/코스트/설명이다.
  */
 export const CARDS: Record<string, CardDef> = {
   /* ─────────── MK · 코어 각성 & 반사 ─────────── */
@@ -19,6 +19,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 9 },
       { kind: "core", amount: 5 },
     ],
+    up: {
+      text: "피해 12. 코어 +5.",
+      effects: [
+        { kind: "damage", amount: 12 },
+        { kind: "core", amount: 5 },
+      ],
+    },
   },
   mk_shield: {
     id: "mk_shield",
@@ -32,6 +39,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "block", amount: 7 },
       { kind: "reflect", amount: 2 },
     ],
+    up: {
+      text: "방어도 10. 이번 턴 피해 반사 +3.",
+      effects: [
+        { kind: "block", amount: 10 },
+        { kind: "reflect", amount: 3 },
+      ],
+    },
   },
   mk_teleport: {
     id: "mk_teleport",
@@ -45,6 +59,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "draw", amount: 2 },
       { kind: "block", amount: 3 },
     ],
+    up: {
+      text: "카드 2장 드로우. 방어도 6.",
+      effects: [
+        { kind: "draw", amount: 2 },
+        { kind: "block", amount: 6 },
+      ],
+    },
   },
   mk_redscreen: {
     id: "mk_redscreen",
@@ -58,6 +79,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 10 },
       { kind: "weaken", amount: 2 },
     ],
+    up: {
+      text: "피해 14, 약화 3. 코어 30 이상이면 코어 30을 태워 피해 +20.",
+      effects: [
+        { kind: "damage", amount: 14 },
+        { kind: "weaken", amount: 3 },
+      ],
+    },
   },
   mk_overclock: {
     id: "mk_overclock",
@@ -66,12 +94,19 @@ export const CARDS: Record<string, CardDef> = {
     cost: 0,
     type: "skill",
     rarity: "uncommon",
-    text: "코어 +20. 코어 1장 드로우. 소모.",
+    text: "코어 +20. 카드 1장 드로우. 소모.",
     effects: [
       { kind: "core", amount: 20 },
       { kind: "draw", amount: 1 },
     ],
     exhaust: true,
+    up: {
+      text: "코어 +30. 카드 2장 드로우. 소모.",
+      effects: [
+        { kind: "core", amount: 30 },
+        { kind: "draw", amount: 2 },
+      ],
+    },
   },
   mk_titanfist: {
     id: "mk_titanfist",
@@ -86,6 +121,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 16 },
       { kind: "core", amount: 8 },
     ],
+    up: {
+      text: "피해 21. 코어 +10.",
+      effects: [
+        { kind: "damage", amount: 21 },
+        { kind: "core", amount: 10 },
+      ],
+    },
   },
   mk_broadcast: {
     id: "mk_broadcast",
@@ -99,6 +141,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 12, all: true },
       { kind: "core", amount: 10 },
     ],
+    up: {
+      text: "모든 적에게 피해 16. 코어 +12.",
+      effects: [
+        { kind: "damage", amount: 16, all: true },
+        { kind: "core", amount: 12 },
+      ],
+    },
   },
   mk_purge: {
     id: "mk_purge",
@@ -113,6 +162,35 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "block", amount: 4 },
     ],
     exhaust: true,
+    up: {
+      text: "체력 10 회복. 방어도 7. 소모.",
+      effects: [
+        { kind: "heal", amount: 10 },
+        { kind: "block", amount: 7 },
+      ],
+    },
+  },
+  mk_loop: {
+    id: "mk_loop",
+    name: "루프 백업",
+    char: "mk",
+    cost: 1,
+    type: "skill",
+    rarity: "common",
+    text: "방어도 8. 카드 1장 드로우. 코어 +8.",
+    effects: [
+      { kind: "block", amount: 8 },
+      { kind: "draw", amount: 1 },
+      { kind: "core", amount: 8 },
+    ],
+    up: {
+      text: "방어도 11. 카드 2장 드로우. 코어 +10.",
+      effects: [
+        { kind: "block", amount: 11 },
+        { kind: "draw", amount: 2 },
+        { kind: "core", amount: 10 },
+      ],
+    },
   },
 
   /* ─────────── 평범한 인간 · 무기 순환 ─────────── */
@@ -126,6 +204,7 @@ export const CARDS: Record<string, CardDef> = {
     tag: "렌스",
     text: "피해 7.",
     effects: [{ kind: "damage", amount: 7 }],
+    up: { text: "피해 10.", effects: [{ kind: "damage", amount: 10 }] },
   },
   od_shotgun: {
     id: "od_shotgun",
@@ -137,6 +216,7 @@ export const CARDS: Record<string, CardDef> = {
     tag: "샷건",
     text: "피해 3 × 3회.",
     effects: [{ kind: "damage", amount: 3, hits: 3 }],
+    up: { text: "피해 4 × 3회.", effects: [{ kind: "damage", amount: 4, hits: 3 }] },
   },
   od_katana: {
     id: "od_katana",
@@ -151,6 +231,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 4 },
       { kind: "draw", amount: 1 },
     ],
+    up: {
+      text: "피해 6. 카드 1장 드로우.",
+      effects: [
+        { kind: "damage", amount: 6 },
+        { kind: "draw", amount: 1 },
+      ],
+    },
   },
   od_greatsword: {
     id: "od_greatsword",
@@ -165,6 +252,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "block", amount: 5 },
       { kind: "damage", amount: 6 },
     ],
+    up: {
+      text: "방어도 8. 피해 9.",
+      effects: [
+        { kind: "block", amount: 8 },
+        { kind: "damage", amount: 9 },
+      ],
+    },
   },
   od_armory: {
     id: "od_armory",
@@ -175,6 +269,11 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "uncommon",
     text: "무기 카드 2장을 손패로 생성.",
     effects: [{ kind: "addCard", amount: 2, cardId: "weapon", to: "hand" }],
+    up: {
+      cost: 1,
+      text: "무기 카드 2장을 손패로 생성. (코스트 1)",
+      effects: [{ kind: "addCard", amount: 2, cardId: "weapon", to: "hand" }],
+    },
   },
   od_recover: {
     id: "od_recover",
@@ -188,6 +287,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "draw", amount: 1 },
       { kind: "block", amount: 4 },
     ],
+    up: {
+      text: "카드 2장 드로우. 방어도 5.",
+      effects: [
+        { kind: "draw", amount: 2 },
+        { kind: "block", amount: 5 },
+      ],
+    },
   },
   od_railgun: {
     id: "od_railgun",
@@ -199,6 +305,7 @@ export const CARDS: Record<string, CardDef> = {
     tag: "렌스",
     text: "피해 16.",
     effects: [{ kind: "damage", amount: 16 }],
+    up: { text: "피해 21.", effects: [{ kind: "damage", amount: 21 }] },
   },
   od_slug: {
     id: "od_slug",
@@ -210,6 +317,7 @@ export const CARDS: Record<string, CardDef> = {
     tag: "샷건",
     text: "피해 5 × 3회.",
     effects: [{ kind: "damage", amount: 5, hits: 3 }],
+    up: { text: "피해 7 × 3회.", effects: [{ kind: "damage", amount: 7, hits: 3 }] },
   },
   od_iaido: {
     id: "od_iaido",
@@ -224,6 +332,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 10 },
       { kind: "draw", amount: 2 },
     ],
+    up: {
+      text: "피해 14. 카드 2장 드로우.",
+      effects: [
+        { kind: "damage", amount: 14 },
+        { kind: "draw", amount: 2 },
+      ],
+    },
   },
   od_cleave: {
     id: "od_cleave",
@@ -235,6 +350,27 @@ export const CARDS: Record<string, CardDef> = {
     tag: "대검",
     text: "모든 적에게 피해 9.",
     effects: [{ kind: "damage", amount: 9, all: true }],
+    up: { text: "모든 적에게 피해 13.", effects: [{ kind: "damage", amount: 13, all: true }] },
+  },
+  od_switch: {
+    id: "od_switch",
+    name: "무기 교체",
+    char: "ordinary",
+    cost: 0,
+    type: "skill",
+    rarity: "common",
+    text: "카드 1장 드로우. 방어도 4.",
+    effects: [
+      { kind: "draw", amount: 1 },
+      { kind: "block", amount: 4 },
+    ],
+    up: {
+      text: "카드 2장 드로우. 방어도 6.",
+      effects: [
+        { kind: "draw", amount: 2 },
+        { kind: "block", amount: 6 },
+      ],
+    },
   },
 
   /* ─────────── 에딧비 · 중독 ─────────── */
@@ -250,6 +386,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 3 },
       { kind: "poison", amount: 1 },
     ],
+    up: {
+      text: "피해 5. 중독 2.",
+      effects: [
+        { kind: "damage", amount: 5 },
+        { kind: "poison", amount: 2 },
+      ],
+    },
   },
   eb_claw: {
     id: "eb_claw",
@@ -258,11 +401,18 @@ export const CARDS: Record<string, CardDef> = {
     cost: 1,
     type: "attack",
     rarity: "basic",
-    text: "피해 3 × 3회. 중독 2.",
+    text: "피해 2 × 3회. 중독 2.",
     effects: [
-      { kind: "damage", amount: 3, hits: 3 },
+      { kind: "damage", amount: 2, hits: 3 },
       { kind: "poison", amount: 2 },
     ],
+    up: {
+      text: "피해 3 × 3회. 중독 3.",
+      effects: [
+        { kind: "damage", amount: 3, hits: 3 },
+        { kind: "poison", amount: 3 },
+      ],
+    },
   },
   eb_dash: {
     id: "eb_dash",
@@ -271,12 +421,20 @@ export const CARDS: Record<string, CardDef> = {
     cost: 1,
     type: "attack",
     rarity: "basic",
-    text: "피해 5. 중독 2. 카드 1장 드로우.",
+    text: "피해 4. 중독 2. 카드 1장 드로우.",
     effects: [
-      { kind: "damage", amount: 5 },
+      { kind: "damage", amount: 4 },
       { kind: "poison", amount: 2 },
       { kind: "draw", amount: 1 },
     ],
+    up: {
+      text: "피해 7. 중독 3. 카드 1장 드로우.",
+      effects: [
+        { kind: "damage", amount: 7 },
+        { kind: "poison", amount: 3 },
+        { kind: "draw", amount: 1 },
+      ],
+    },
   },
   eb_guard: {
     id: "eb_guard",
@@ -287,9 +445,16 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "basic",
     text: "방어도 6. 이번 턴 피격 시 공격자에게 중독 2.",
     effects: [
-      { kind: "block", amount: 6 },
+      { kind: "block", amount: 5 },
       { kind: "thorns", amount: 2 },
     ],
+    up: {
+      text: "방어도 8. 이번 턴 피격 시 공격자에게 중독 3.",
+      effects: [
+        { kind: "block", amount: 8 },
+        { kind: "thorns", amount: 3 },
+      ],
+    },
   },
   eb_finale: {
     id: "eb_finale",
@@ -300,6 +465,10 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "rare",
     text: "대상의 중독 × 3 만큼 피해.",
     effects: [{ kind: "damage", amount: 0 }],
+    up: {
+      text: "대상의 중독 × 4 만큼 피해.",
+      effects: [{ kind: "damage", amount: 0 }],
+    },
   },
   eb_cloud: {
     id: "eb_cloud",
@@ -310,6 +479,10 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "uncommon",
     text: "모든 적에게 중독 4.",
     effects: [{ kind: "poison", amount: 4, all: true }],
+    up: {
+      text: "모든 적에게 중독 6.",
+      effects: [{ kind: "poison", amount: 6, all: true }],
+    },
   },
   eb_inject: {
     id: "eb_inject",
@@ -321,6 +494,10 @@ export const CARDS: Record<string, CardDef> = {
     text: "중독 6. 소모.",
     effects: [{ kind: "poison", amount: 6 }],
     exhaust: true,
+    up: {
+      text: "중독 9. 소모.",
+      effects: [{ kind: "poison", amount: 9 }],
+    },
   },
   eb_lick: {
     id: "eb_lick",
@@ -334,6 +511,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "heal", amount: 5 },
       { kind: "poison", amount: 1 },
     ],
+    up: {
+      text: "체력 8 회복. 중독 2.",
+      effects: [
+        { kind: "heal", amount: 8 },
+        { kind: "poison", amount: 2 },
+      ],
+    },
   },
   eb_pounce: {
     id: "eb_pounce",
@@ -347,6 +531,33 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 12 },
       { kind: "poison", amount: 3 },
     ],
+    up: {
+      text: "피해 16. 중독 4.",
+      effects: [
+        { kind: "damage", amount: 16 },
+        { kind: "poison", amount: 4 },
+      ],
+    },
+  },
+  eb_miasma: {
+    id: "eb_miasma",
+    name: "독 안개",
+    char: "editb",
+    cost: 1,
+    type: "skill",
+    rarity: "rare",
+    text: "모든 적에게 중독 3, 약화 1.",
+    effects: [
+      { kind: "poison", amount: 3, all: true },
+      { kind: "weaken", amount: 1, all: true },
+    ],
+    up: {
+      text: "모든 적에게 중독 5, 약화 2.",
+      effects: [
+        { kind: "poison", amount: 5, all: true },
+        { kind: "weaken", amount: 2, all: true },
+      ],
+    },
   },
 
   /* ─────────── 푸딩 · 투자 & 폭주 ─────────── */
@@ -362,6 +573,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "damage", amount: 5 },
       { kind: "dopamine", amount: 1 },
     ],
+    up: {
+      text: "피해 8. 도파민 +1.",
+      effects: [
+        { kind: "damage", amount: 8 },
+        { kind: "dopamine", amount: 1 },
+      ],
+    },
   },
   pd_invest: {
     id: "pd_invest",
@@ -372,6 +590,10 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "basic",
     text: "투자 판정(기본 45%). 성공: 피해 12·골드 5. 실패: 도파민 +3.",
     effects: [{ kind: "invest", amount: 12 }],
+    up: {
+      text: "투자 판정(기본 45%). 성공: 피해 18·골드 5. 실패: 도파민 +3.",
+      effects: [{ kind: "invest", amount: 18 }],
+    },
   },
   pd_scan: {
     id: "pd_scan",
@@ -385,6 +607,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "draw", amount: 2 },
       { kind: "invest" },
     ],
+    up: {
+      text: "카드 3장 드로우. 다음 투자 성공률 +25%.",
+      effects: [
+        { kind: "draw", amount: 3 },
+        { kind: "invest" },
+      ],
+    },
   },
   pd_sign: {
     id: "pd_sign",
@@ -399,6 +628,14 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "dopamine", amount: 3 },
       { kind: "hp_loss", amount: 3 },
     ],
+    up: {
+      text: "골드 25 획득. 도파민 +4. 체력 3 잃음.",
+      effects: [
+        { kind: "contract", amount: 25 },
+        { kind: "dopamine", amount: 4 },
+        { kind: "hp_loss", amount: 3 },
+      ],
+    },
   },
   pd_burst: {
     id: "pd_burst",
@@ -409,6 +646,10 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "basic",
     text: "도파민을 전부 소모해 모든 적에게 도파민 × 5 피해.",
     effects: [{ kind: "damage", amount: 0, all: true }],
+    up: {
+      text: "도파민을 전부 소모해 모든 적에게 도파민 × 7 피해.",
+      effects: [{ kind: "damage", amount: 0, all: true }],
+    },
   },
   pd_detox: {
     id: "pd_detox",
@@ -419,6 +660,7 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "common",
     text: "방어도 10.",
     effects: [{ kind: "block", amount: 10 }],
+    up: { text: "방어도 14.", effects: [{ kind: "block", amount: 14 }] },
   },
   pd_champagne: {
     id: "pd_champagne",
@@ -432,6 +674,13 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "heal", amount: 8 },
       { kind: "dopamine", amount: 1 },
     ],
+    up: {
+      text: "체력 12 회복. 도파민 +2.",
+      effects: [
+        { kind: "heal", amount: 12 },
+        { kind: "dopamine", amount: 2 },
+      ],
+    },
   },
   pd_allin: {
     id: "pd_allin",
@@ -442,6 +691,10 @@ export const CARDS: Record<string, CardDef> = {
     rarity: "rare",
     text: "투자 판정. 성공: 피해 28·골드 10. 실패: 자신 피해 6, 도파민 +3.",
     effects: [{ kind: "invest", amount: 28 }],
+    up: {
+      text: "투자 판정. 성공: 피해 38·골드 10. 실패: 자신 피해 4, 도파민 +3.",
+      effects: [{ kind: "invest", amount: 38 }],
+    },
   },
   pd_grant: {
     id: "pd_grant",
@@ -455,6 +708,37 @@ export const CARDS: Record<string, CardDef> = {
       { kind: "block", amount: 7 },
       { kind: "contract", amount: 8 },
     ],
+    up: {
+      text: "방어도 10. 골드 12.",
+      effects: [
+        { kind: "block", amount: 10 },
+        { kind: "contract", amount: 12 },
+      ],
+    },
+  },
+  pd_leverage: {
+    id: "pd_leverage",
+    name: "레버리지",
+    char: "pudding",
+    cost: 1,
+    type: "skill",
+    rarity: "rare",
+    text: "방어도 6. 골드 10. 도파민 +2. 체력 4 잃음.",
+    effects: [
+      { kind: "block", amount: 6 },
+      { kind: "contract", amount: 10 },
+      { kind: "dopamine", amount: 2 },
+      { kind: "hp_loss", amount: 4 },
+    ],
+    up: {
+      text: "방어도 10. 골드 15. 도파민 +2. 체력 3 잃음.",
+      effects: [
+        { kind: "block", amount: 10 },
+        { kind: "contract", amount: 15 },
+        { kind: "dopamine", amount: 2 },
+        { kind: "hp_loss", amount: 3 },
+      ],
+    },
   },
 };
 
@@ -475,4 +759,19 @@ export function cardsFor(char: string): CardDef[] {
 /** 보상/상점용 카드 풀 (기본 카드 제외) */
 export function rewardPool(char: string): CardDef[] {
   return cardsFor(char).filter((c) => c.rarity !== "basic");
+}
+
+/** 카드 표시용 설명 (강화 반영) */
+export function cardText(def: CardDef, upgraded: boolean): string {
+  return upgraded && def.up ? def.up.text : def.text;
+}
+
+/** 카드 표시용 코스트 (강화 반영) */
+export function cardBaseCost(def: CardDef, upgraded: boolean): number {
+  return upgraded && def.up?.cost !== undefined ? def.up.cost : def.cost;
+}
+
+/** 카드 실효 효과 (강화 반영) */
+export function cardEffects(def: CardDef, upgraded: boolean) {
+  return upgraded && def.up?.effects ? def.up.effects : def.effects;
 }

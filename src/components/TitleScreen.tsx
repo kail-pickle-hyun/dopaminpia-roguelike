@@ -15,9 +15,9 @@ export default function TitleScreen({ onStart }: { onStart: () => void }) {
         <h1 className="font-arcade title-glow mb-1 text-[34px] leading-[1.25] text-white sm:text-[52px]">도파민피아</h1>
         <div className="font-arcade mb-5 text-[13px] tracking-[0.32em] text-magenta sm:text-[18px]">RULEBREAKER</div>
         <p className="mb-10 max-w-xl text-[13px] leading-relaxed text-white/70">
-          도트 덱빌딩 로그라이크 · 5층 미니 런
+          도트 덱빌딩 로그라이크 · 3막 18층 풀 런
           <br />
-          4인의 특수 기믹, 그리고 규칙을 비트는 최종 보스 <b className="text-white">Mystery</b>.
+          4인의 특수 기믹, 30종 유물·9종 포션·카드 강화, 그리고 규칙을 비트는 최종 보스 <b className="text-white">Mystery</b>.
         </p>
 
         <div className="mb-10 flex items-end justify-center gap-2 sm:gap-6">
@@ -37,7 +37,7 @@ export default function TitleScreen({ onStart }: { onStart: () => void }) {
           ▶ 게임 시작
         </button>
         <div className="mt-6 text-[10px] leading-relaxed text-white/35">
-          1차 프로토타입 · 키보드 없이 마우스/터치로 플레이
+          1막 폐허 → 2막 네온 도심 → 3막 왕좌 · 키보드 없이 마우스/터치로 플레이
           <br />
           팬메이드 자캐 시트 기반 비공식 프로토타입
         </div>

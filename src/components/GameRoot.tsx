@@ -3,20 +3,43 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import TitleScreen from "./TitleScreen";
 import CharacterSelect from "./CharacterSelect";
-import MapScreen, { type FloorMode } from "./MapScreen";
+import MapScreen from "./MapScreen";
 import BattleScreen from "./BattleScreen";
 import RewardScreen from "./RewardScreen";
 import ShopScreen from "./ShopScreen";
 import EventScreen, { type EventAction, type EventKind } from "./EventScreen";
+import RestScreen from "./RestScreen";
+import BossRelicScreen from "./BossRelicScreen";
 import ResultScreen from "./ResultScreen";
 import DeckModal from "./DeckModal";
-import { battleGold, createRun, floorInfo, rollRewards, rollShop, type CardChoice, type ShopItem } from "@/game/run";
-import { createCombat, endTurn, makeInst, playCard } from "@/game/engine";
+import { actMapOf } from "@/game/map";
+import { NORMAL_RELICS } from "@/game/relics";
+import {
+  addRelic,
+  advanceFloor,
+  battleBonusGold,
+  battleGold,
+  createRun,
+  currentActName,
+  healRun,
+  nextAct,
+  potionSlotsFor,
+  removeCardAt,
+  restHealAmount,
+  rollBossRelics,
+  rollPotionReward,
+  rollRewards,
+  rollShop,
+  upgradeCardAt,
+  type CardChoice,
+  type ShopItem,
+} from "@/game/run";
+import { createCombat, discardPotion, endTurn, makeInst, playCard, usePotion } from "@/game/engine";
 import { CARDS } from "@/game/cards";
-import type { CardInstance, CharId, CombatState, RunState } from "@/game/types";
+import type { CardInstance, CharId, CombatState, MapNode, RunState } from "@/game/types";
 import { initAudio, isMuted, setMuted as setAudioMuted, sfx } from "@/game/audio";
 
-type Screen = "title" | "select" | "map" | "battle" | "reward" | "shop" | "event" | "result";
+type Screen = "title" | "select" | "map" | "battle" | "reward" | "shop" | "event" | "rest" | "bossRelic" | "result";
 
 interface ModalState {
   cards: CardInstance[];
@@ -30,11 +53,13 @@ export default function GameRoot() {
   const [screen, setScreen] = useState<Screen>("title");
   const [run, setRun] = useState<RunState | null>(null);
   const [combat, setCombat] = useState<CombatState | null>(null);
-  const [battleFloor, setBattleFloor] = useState(1);
+  const [node, setNode] = useState<MapNode | null>(null);
   const [rewards, setRewards] = useState<CardChoice[]>([]);
   const [rewardGold, setRewardGold] = useState(0);
+  const [rewardPotion, setRewardPotion] = useState<string | null>(null);
   const [stock, setStock] = useState<ShopItem[]>([]);
   const [eventKind, setEventKind] = useState<EventKind>("osha");
+  const [bossChoices, setBossChoices] = useState<string[]>([]);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [muted, setMutedState] = useState(false);
   const [victory, setVictory] = useState(false);
@@ -58,41 +83,45 @@ export default function GameRoot() {
     sfx("click");
     const r = createRun(char, Date.now());
     setRun(r);
-    setScreen("map");
-  };
-
-  const advanceFloor = () => {
-    setRun((prev) => (prev ? { ...prev, floor: Math.min(prev.maxFloor, prev.floor + 1) } : prev));
+    setNode(null);
+    setCombat(null);
+    setVictory(false);
     setScreen("map");
   };
 
   /* ── 노드 진입 ── */
-  const enterFloor = (floor: number, mode: FloorMode) => {
+  const enterNode = (n: MapNode) => {
     if (!run) return;
     sfx("click");
-    if (floor === 3) {
-      setStock(rollShop(run.char, Date.now(), run.relics));
+    setNode(n);
+    if (n.kind === "shop") {
+      setStock(rollShop(run, Date.now(), run.act));
       setScreen("shop");
       return;
     }
-    if (floor === 2 && mode === "event") {
-      setEventKind(Math.random() < 0.5 ? "osha" : "dansimi");
+    if (n.kind === "rest") {
+      setScreen("rest");
+      return;
+    }
+    if (n.kind === "event") {
+      setEventKind(n.event ?? "osha");
       setScreen("event");
       return;
     }
-    const info = floorInfo(floor);
-    if (!info.enemies) return;
+    if (!n.enemies) return;
     resolvedRef.current = false;
-    setBattleFloor(floor);
     setCombat(
       createCombat({
         char: run.char,
         deck: run.deck,
-        enemyKeys: info.enemies,
+        enemyKeys: n.enemies,
         seed: Date.now() >>> 0,
         hp: run.hp,
         maxHp: run.maxHp,
         relics: run.relics,
+        potions: run.potions,
+        potionSlots: potionSlotsFor(run.relics),
+        gold: run.gold,
       }),
     );
     setScreen("battle");
@@ -124,19 +153,64 @@ export default function GameRoot() {
     else sfx("block");
   };
 
+  const handleUsePotion = (index: number, target?: number) => {
+    if (!combat) return;
+    const next = usePotion(combat, index, target);
+    setCombat(next);
+    sfx("heal");
+  };
+
+  const handleDiscardPotion = (index: number) => {
+    if (!combat) return;
+    setCombat(discardPotion(combat, index));
+  };
+
   const winBattle = useCallback(
-    (state: CombatState, floor: number) => {
-      if (!run) return;
-      const bonus = run.relics.includes("badge") ? 10 : 0;
-      const gold = battleGold(floor) + bonus + state.goldEarned;
+    (state: CombatState, n: MapNode | null) => {
+      if (!run || !n) return;
+      const kind = n.kind === "boss" ? "boss" : n.kind === "elite" ? "elite" : "battle";
+      const gold = battleGold(run.act, kind) + battleBonusGold(run, kind) + state.goldEarned;
+      const seed = Date.now();
       setRewardGold(gold);
-      setRewards(rollRewards(run.char, Date.now(), 3));
+
+      if (n.kind === "boss") {
+        setBossChoices(run.act < 3 ? rollBossRelics(run.act as 1 | 2, seed) : []);
+        setRun((prev) =>
+          prev
+            ? {
+                ...prev,
+                hp: Math.max(1, state.player.hp),
+                gold: prev.gold + gold,
+                potions: state.potions,
+                battlesWon: prev.battlesWon + 1,
+              }
+            : prev,
+        );
+        sfx("coin");
+        if (run.act >= 3) {
+          setRun((prev) =>
+            prev
+              ? { ...prev, cleared: true, score: prev.battlesWon * 150 + prev.gold + 1500 }
+              : prev,
+          );
+          setVictory(true);
+          setScreen("result");
+        } else {
+          setScreen("bossRelic");
+        }
+        return;
+      }
+
+      setRewards(rollRewards(run.char, seed, 3, run.act));
+      const dropChance = 0.25 + (run.relics.includes("luckycoin") ? 0.35 : 0);
+      setRewardPotion(Math.random() < dropChance ? rollPotionReward(seed) : null);
       setRun((prev) =>
         prev
           ? {
               ...prev,
               hp: Math.max(1, state.player.hp),
               gold: prev.gold + gold,
+              potions: state.potions,
               battlesWon: prev.battlesWon + 1,
             }
           : prev,
@@ -147,24 +221,23 @@ export default function GameRoot() {
     [run],
   );
 
-  const loseBattle = useCallback((state: CombatState) => {
+  const loseBattle = useCallback(() => {
     setRun((prev) => (prev ? { ...prev, hp: 0, dead: true } : prev));
     setVictory(false);
     setScreen("result");
     sfx("lose");
-    void state;
   }, []);
 
   useEffect(() => {
     if (!combat || resolvedRef.current) return;
     if (combat.phase === "won") {
       resolvedRef.current = true;
-      winBattle(combat, battleFloor);
+      winBattle(combat, node);
     } else if (combat.phase === "lost") {
       resolvedRef.current = true;
-      loseBattle(combat);
+      loseBattle();
     }
-  }, [combat, battleFloor, winBattle, loseBattle]);
+  }, [combat, node, winBattle, loseBattle]);
 
   // 3장 제한 규칙 등 강제 턴 종료
   useEffect(() => {
@@ -175,21 +248,49 @@ export default function GameRoot() {
     return () => clearTimeout(t);
   }, [combat]);
 
-  /* ── 보상 ── */
-  const finishReward = () => {
-    if (battleFloor >= 5) {
-      setRun((prev) => (prev ? { ...prev, cleared: true, score: prev.battlesWon * 100 + prev.gold + 500 } : prev));
-      setVictory(true);
-      setScreen("result");
-      return;
-    }
-    advanceFloor();
+  /* ── 진행 ── */
+  const advance = () => {
+    setRun((prev) => (prev ? advanceFloor(prev) : prev));
+    setNode(null);
+    setScreen("map");
   };
 
+  const afterBattle = () => {
+    setRun((prev) => (prev ? advanceFloor(prev) : prev));
+    setNode(null);
+    setScreen("map");
+  };
+
+  const pickBossRelic = (id: string) => {
+    if (!run) return;
+    sfx("coin");
+    setRun((prev) => {
+      if (!prev) return prev;
+      const withRelic = addRelic(prev, id);
+      const healed = healRun(withRelic, Math.round(withRelic.maxHp * 0.25));
+      return nextAct(healed);
+    });
+    setBossChoices([]);
+    setNode(null);
+    setScreen("map");
+  };
+
+  /* ── 보상 ── */
   const pickReward = (choice: CardChoice) => {
     sfx("card");
     setRun((prev) => (prev ? { ...prev, deck: [...prev.deck, makeInst(choice.def.id, choice.upgraded, `${choice.def.id}-r${Date.now()}`)] } : prev));
-    finishReward();
+    afterBattle();
+  };
+
+  const takeRewardPotion = () => {
+    if (!run || !rewardPotion) return;
+    setRun((prev) => {
+      if (!prev) return prev;
+      if (prev.potions.length >= potionSlotsFor(prev.relics)) return prev;
+      return { ...prev, potions: [...prev.potions, rewardPotion] };
+    });
+    setRewardPotion(null);
+    sfx("heal");
   };
 
   /* ── 상점 ── */
@@ -197,6 +298,24 @@ export default function GameRoot() {
     if (!run) return;
     const item = stock[index];
     if (!item || item.sold || run.gold < item.price) return;
+
+    if (item.kind === "remove") {
+      setModal({
+        cards: run.deck,
+        title: "삭제할 카드 선택",
+        selectLabel: `${item.price}G — 삭제할 카드를 클릭하세요. 되돌릴 수 없습니다.`,
+        onSelect: (i) => {
+          sfx("hit");
+          setRun((prev) => (prev ? { ...removeCardAt(prev, i), gold: prev.gold - item.price, removeCost: prev.removeCost + 25 } : prev));
+          setStock((prev) => prev.map((s, si) => (si === index ? { ...s, sold: true } : s)));
+          setModal(null);
+        },
+      });
+      return;
+    }
+
+    if (item.kind === "potion" && run.potions.length >= potionSlotsFor(run.relics)) return;
+
     sfx(item.kind === "card" ? "card" : "coin");
     setStock((prev) => prev.map((s, i) => (i === index ? { ...s, sold: true } : s)));
     setRun((prev) => {
@@ -205,61 +324,126 @@ export default function GameRoot() {
         return { ...prev, gold: prev.gold - item.price, deck: [...prev.deck, makeInst(item.id, !!item.upgraded, `${item.id}-s${Date.now()}`)] };
       }
       if (item.kind === "relic") {
-        return { ...prev, gold: prev.gold - item.price, relics: [...prev.relics, item.id] };
+        const withRelic = addRelic(prev, item.id);
+        return { ...withRelic, gold: prev.gold - item.price };
+      }
+      if (item.kind === "potion") {
+        return { ...prev, gold: prev.gold - item.price, potions: [...prev.potions, item.id] };
       }
       return { ...prev, gold: prev.gold - item.price, hp: Math.min(prev.maxHp, prev.hp + 15) };
+    });
+  };
+
+  /* ── 휴식 ── */
+  const restHeal = () => {
+    if (!run) return;
+    sfx("heal");
+    setRun((prev) => (prev ? advanceFloor(healRun(prev, restHealAmount(prev))) : prev));
+    setNode(null);
+    setScreen("map");
+  };
+
+  const restSmith = () => {
+    if (!run) return;
+    setModal({
+      cards: run.deck.filter((c) => !c.upgraded),
+      title: "단조 · 강화할 카드 선택",
+      selectLabel: "이미 강화된 카드는 제외됩니다.",
+      emptyText: "강화할 카드가 없다",
+      onSelect: (i) => {
+        const target = run.deck.filter((c) => !c.upgraded)[i];
+        if (!target) return;
+        const deckIndex = run.deck.findIndex((c) => c.uid === target.uid);
+        sfx("card");
+        setRun((prev) => (prev ? advanceFloor(upgradeCardAt(prev, deckIndex)) : prev));
+        setModal(null);
+        setNode(null);
+        setScreen("map");
+      },
     });
   };
 
   /* ── 이벤트 ── */
   const handleEvent = (action: EventAction) => {
     if (!run) return;
-    if (action === "maxhp") {
-      sfx("heal");
-      setRun({ ...run, maxHp: run.maxHp + 8, hp: Math.min(run.maxHp + 8, run.hp + 8) });
-      advanceFloor();
-      return;
-    }
-    if (action === "gold") {
-      sfx("coin");
-      setRun({ ...run, gold: run.gold + 25 });
-      advanceFloor();
-      return;
-    }
-    if (action === "heal") {
-      sfx("heal");
-      setRun({ ...run, hp: Math.min(run.maxHp, run.hp + 12) });
-      advanceFloor();
-      return;
-    }
-    if (action === "upgrade") {
+    const finish = (r: RunState) => {
+      setRun(advanceFloor(r));
+      setNode(null);
+      setScreen("map");
+    };
+    const openUpgrade = () =>
       setModal({
-        cards: run.deck,
+        cards: run.deck.filter((c) => !c.upgraded),
         title: "강화할 카드 선택",
         selectLabel: "강화(+)할 카드를 클릭하세요. 이미 강화된 카드는 제외됩니다.",
+        emptyText: "강화할 카드가 없다",
         onSelect: (i) => {
-          const target = run.deck[i];
-          if (!target || target.upgraded) return;
+          const target = run.deck.filter((c) => !c.upgraded)[i];
+          if (!target) return;
+          const deckIndex = run.deck.findIndex((c) => c.uid === target.uid);
           sfx("card");
-          setRun({ ...run, deck: run.deck.map((c, ci) => (ci === i ? { ...c, upgraded: true } : c)) });
+          finish(upgradeCardAt(run, deckIndex));
           setModal(null);
-          advanceFloor();
         },
       });
-      return;
-    }
-    if (action === "remove") {
-      setModal({
-        cards: run.deck,
-        title: "삭제할 카드 선택",
-        selectLabel: "삭제할 카드를 클릭하세요. 되돌릴 수 없습니다.",
-        onSelect: (i) => {
-          sfx("hit");
-          setRun({ ...run, deck: run.deck.filter((_, ci) => ci !== i) });
-          setModal(null);
-          advanceFloor();
-        },
-      });
+
+    switch (action) {
+      case "maxhp": {
+        const gain = eventKind === "tribunal" ? 10 : 8;
+        sfx("heal");
+        finish({ ...run, maxHp: run.maxHp + gain, hp: Math.min(run.maxHp + gain, run.hp + gain) });
+        return;
+      }
+      case "gold": {
+        sfx("coin");
+        finish({ ...run, gold: run.gold + (eventKind === "auction" ? 20 : 25) });
+        return;
+      }
+      case "heal":
+        sfx("heal");
+        finish(healRun(run, 12));
+        return;
+      case "upgrade":
+        openUpgrade();
+        return;
+      case "remove":
+        setModal({
+          cards: run.deck,
+          title: "삭제할 카드 선택",
+          selectLabel: "삭제할 카드를 클릭하세요. 되돌릴 수 없습니다.",
+          onSelect: (i) => {
+            sfx("hit");
+            finish(removeCardAt(run, i));
+            setModal(null);
+          },
+        });
+        return;
+      case "potion": {
+        if (run.potions.length >= potionSlotsFor(run.relics)) {
+          sfx("coin");
+          finish({ ...run, gold: run.gold + 15 });
+          return;
+        }
+        sfx("heal");
+        finish({ ...run, potions: [...run.potions, rollPotionReward(Date.now())] });
+        return;
+      }
+      case "buyRelic": {
+        const cost = eventKind === "tribunal" ? 25 : 45;
+        const pool = NORMAL_RELICS.filter((r) => !run.relics.includes(r.id));
+        if (pool.length === 0) {
+          finish({ ...run, gold: run.gold + 10 });
+          return;
+        }
+        const pick = pool[Math.floor(Math.random() * pool.length)].id;
+        const withRelic = addRelic({ ...run, gold: Math.max(0, run.gold - cost) }, pick);
+        sfx("coin");
+        finish(withRelic);
+        return;
+      }
+      case "none":
+      default:
+        finish(run);
     }
   };
 
@@ -272,34 +456,57 @@ export default function GameRoot() {
     return <CharacterSelect onPick={startRun} onBack={() => setScreen("title")} />;
   }
 
+  const actMeta = actMapOf(run.map, run.act);
+
   return (
     <>
       {screen === "map" ? (
-        <MapScreen run={run} onEnter={enterFloor} onDeck={() => setModal({ cards: run.deck, title: "내 덱" })} onMute={toggleMute} muted={muted} />
+        <MapScreen run={run} onEnter={enterNode} onDeck={() => setModal({ cards: run.deck, title: "내 덱" })} onMute={toggleMute} muted={muted} />
       ) : null}
 
       {screen === "battle" && combat ? (
         <BattleScreen
           combat={combat}
           charId={run.char}
-          floorLabel={floorInfo(battleFloor).title}
+          actLabel={`${actMeta.name} · ${run.floorInAct}층`}
+          floorLabel={node?.title ?? currentActName(run)}
           onPlay={handlePlay}
           onEndTurn={handleEndTurn}
           onOpenDeck={(cards, title) => setModal({ cards, title, emptyText: "아직 카드가 없다" })}
+          onUsePotion={handleUsePotion}
+          onDiscardPotion={handleDiscardPotion}
           onMute={toggleMute}
           muted={muted}
         />
       ) : null}
 
       {screen === "reward" ? (
-        <RewardScreen gold={rewardGold} choices={rewards} onPick={pickReward} onSkip={finishReward} isBoss={battleFloor >= 5} />
+        <RewardScreen
+          gold={rewardGold}
+          choices={rewards}
+          potion={rewardPotion}
+          potionFull={run.potions.length >= potionSlotsFor(run.relics)}
+          onPick={pickReward}
+          onTakePotion={takeRewardPotion}
+          onSkip={afterBattle}
+        />
+      ) : null}
+
+      {screen === "bossRelic" ? (
+        <BossRelicScreen act={run.act} relics={bossChoices} healAmount={Math.round(run.maxHp * 0.25)} onPick={pickBossRelic} />
       ) : null}
 
       {screen === "shop" ? (
-        <ShopScreen run={run} stock={stock} onBuy={buyItem} onLeave={advanceFloor} onMute={toggleMute} muted={muted} />
+        <ShopScreen run={run} stock={stock} onBuy={buyItem} onLeave={advance} onMute={toggleMute} muted={muted} />
       ) : null}
 
-      {screen === "event" ? <EventScreen kind={eventKind} run={run} onOption={handleEvent} onMute={toggleMute} muted={muted} /> : null}
+      {screen === "rest" ? (
+        <RestScreen run={run} healAmount={restHealAmount(run)} onHeal={restHeal} onSmith={restSmith} onSkip={advance} />
+      ) : null}
+
+      {screen === "event" ? (
+        <EventScreen kind={eventKind} run={run} act={run.act} onOption={handleEvent} onMute={toggleMute} muted={muted} />
+      ) : null}
 
       {screen === "result" ? (
         <ResultScreen
@@ -329,6 +536,8 @@ export default function GameRoot() {
           onSelect={modal.onSelect}
         />
       ) : null}
+
+      {/* 보유 포션은 맵·상점 화면 상단에서 확인한다 */}
     </>
   );
 }

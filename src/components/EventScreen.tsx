@@ -1,14 +1,18 @@
 "use client";
 
-import type { RunState } from "@/game/types";
+import type { ActId, EventKindId, RunState } from "@/game/types";
 
-export type EventKind = "osha" | "dansimi";
-export type EventAction = "maxhp" | "upgrade" | "remove" | "gold" | "heal";
+export type EventAction = "maxhp" | "upgrade" | "remove" | "gold" | "heal" | "potion" | "buyRelic" | "none";
+export type EventKind = EventKindId;
 
-const EVENTS: Record<
-  EventKind,
-  { name: string; title: string; sprite: string; color: string; quote: string; options: { action: EventAction; label: string; desc: string }[] }
-> = {
+interface EventOption {
+  action: EventAction;
+  label: string;
+  desc: string;
+  cost?: number;
+}
+
+const EVENTS: Record<EventKind, { name: string; title: string; sprite: string; color: string; quote: string; options: EventOption[] }> = {
   osha: {
     name: "오사",
     title: "오사 · 중계 부스",
@@ -33,17 +37,43 @@ const EVENTS: Record<
       { action: "heal", label: "체력 12 회복", desc: "체력을 12 회복한다" },
     ],
   },
+  auction: {
+    name: "경매인",
+    title: "알고리즘 경매장",
+    sprite: "/sprites/march_rabbit.png",
+    color: "#c8ff3d",
+    quote: "\"유물 하나, 경쟁 없이 낙찰. 대신 골드는 확실히 받습니다.\"",
+    options: [
+      { action: "buyRelic", label: "유물을 낙찰받는다", desc: "무작위 유물 1개 획득", cost: 45 },
+      { action: "potion", label: "포션을 챙긴다", desc: "무작위 포션 1개 획득" },
+      { action: "gold", label: "입찰을 포기하고 수수료를 받는다", desc: "골드 +20" },
+    ],
+  },
+  tribunal: {
+    name: "심판관",
+    title: "규칙 재판정",
+    sprite: "/sprites/mystery_boss.png",
+    color: "#ff6b81",
+    quote: "\"규칙을 어겼는가? 아니라면, 증명해 보아라.\"",
+    options: [
+      { action: "maxhp", label: "증언한다", desc: "최대 체력 +10, 체력 10 회복" },
+      { action: "upgrade", label: "조항을 다시 쓴다", desc: "카드 1장을 강화(+)한다" },
+      { action: "buyRelic", label: "벌금을 낸다", desc: "무작위 유물 1개 획득", cost: 25 },
+    ],
+  },
 };
 
 export default function EventScreen({
   kind,
   run,
+  act,
   onOption,
   onMute,
   muted,
 }: {
   kind: EventKind;
   run: RunState;
+  act: ActId;
   onOption: (action: EventAction) => void;
   onMute: () => void;
   muted: boolean;
@@ -52,11 +82,11 @@ export default function EventScreen({
   return (
     <div className="relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-20" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
-      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.94), rgba(11,12,20,0.82))" }} />
-      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-3xl flex-col justify-center px-4 py-8">
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.94), rgba(11,12,20,0.84))" }} />
+      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-3xl flex-col justify-center px-4 pb-[92px] pt-8">
         <div className="mb-2 flex items-center justify-between">
           <div className="text-[10px] tracking-[0.3em]" style={{ color: ev.color }}>
-            EVENT · 2F
+            EVENT · {act}막
           </div>
           <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={onMute}>
             {muted ? "🔇" : "🔊"}
@@ -64,30 +94,42 @@ export default function EventScreen({
         </div>
 
         <div className="pixel-frame mb-4 flex flex-col items-center gap-3 p-4 sm:flex-row sm:items-end">
-          <img src={ev.sprite} alt={ev.name} className="pixel h-[150px] w-auto object-contain" style={{ filter: `drop-shadow(0 0 14px ${ev.color}66)` }} />
+          <img src={ev.sprite} alt={ev.name} className="pixel h-[132px] w-auto object-contain" style={{ filter: `drop-shadow(0 0 14px ${ev.color}66)` }} />
           <div className="flex-1">
-            <h2 className="mb-1 text-[20px] font-bold text-white">{ev.title}</h2>
+            <h2 className="mb-1 text-[19px] font-bold text-white">{ev.title}</h2>
             <p className="text-[12px] italic leading-relaxed text-white/60">{ev.quote}</p>
             <div className="mt-2 flex gap-2 text-[10px]">
-              <span className="text-white/45">HP {run.hp}/{run.maxHp}</span>
+              <span className="text-white/45">
+                HP {run.hp}/{run.maxHp}
+              </span>
               <span style={{ color: "#f0b429" }}>◈ {run.gold} G</span>
               <span className="text-white/45">덱 {run.deck.length}장</span>
+              <span className="text-white/45">
+                포션 {run.potions.length}/{run.potionSlots}
+              </span>
             </div>
           </div>
         </div>
 
         <div className="grid gap-2">
-          {ev.options.map((opt) => (
-            <button
-              key={opt.action}
-              className="btn-pixel flex-col items-start gap-[2px] px-3 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
-              style={{ boxShadow: `inset 0 0 0 2px ${ev.color}55` }}
-              onClick={() => onOption(opt.action)}
-            >
-              <span className="text-[12.5px] font-bold text-white sm:text-[13px]">{opt.label}</span>
-              <span className="text-[10.5px] text-white/50 sm:text-[11px]">{opt.desc}</span>
-            </button>
-          ))}
+          {ev.options.map((opt) => {
+            const poor = opt.cost !== undefined && run.gold < opt.cost;
+            return (
+              <button
+                key={opt.action}
+                className="btn-pixel flex-col items-start gap-[2px] px-3 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
+                style={{ boxShadow: `inset 0 0 0 2px ${ev.color}55` }}
+                disabled={poor}
+                onClick={() => onOption(opt.action)}
+              >
+                <span className="text-[12.5px] font-bold text-white sm:text-[13px]">
+                  {opt.label}
+                  {opt.cost ? <span style={{ color: "#f0b429" }}> · {opt.cost}G</span> : null}
+                </span>
+                <span className="text-[10.5px] text-white/50 sm:text-[11px]">{poor ? "골드가 부족하다" : opt.desc}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

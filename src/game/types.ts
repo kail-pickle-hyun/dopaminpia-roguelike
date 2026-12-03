@@ -33,6 +33,14 @@ export interface Effect {
 
 export type Rarity = "basic" | "common" | "uncommon" | "rare";
 
+export interface CardUpgrade {
+  /** 강화 시 코스트 (없으면 원래 코스트) */
+  cost?: number;
+  text: string;
+  /** 강화 시 교체할 효과 목록 (없으면 원래 효과에서 수치만 보정) */
+  effects?: Effect[];
+}
+
 export interface CardDef {
   id: string;
   name: string;
@@ -44,6 +52,7 @@ export interface CardDef {
   text: string;
   effects: Effect[];
   exhaust?: boolean;
+  up?: CardUpgrade;
 }
 
 export interface CardInstance {
@@ -74,6 +83,8 @@ export interface Enemy {
   elite?: boolean;
   boss?: boolean;
   dead: boolean;
+  /** 보스가 매 턴 규칙을 바꾸는지 */
+  ruleMaker?: boolean;
 }
 
 export type RuleId =
@@ -101,7 +112,8 @@ export type FxKind =
   | "rule"
   | "invest_ok"
   | "invest_fail"
-  | "enemy_hit";
+  | "enemy_hit"
+  | "potion";
 
 export interface FxEvent {
   id: number;
@@ -153,15 +165,51 @@ export interface CombatState {
   attackerHits: number;
   rules: ActiveRule[];
   cardsPlayedThisTurn: number;
+  cardsPlayedTotal: number;
+  skillsPlayed: number;
+  attacksPlayed: number;
+  zeroCostPlayed: number;
   forcedEnd: boolean;
   fx: FxEvent[];
   log: LogLine[];
   seq: number;
+  gold: number;
   goldEarned: number;
   target: number;
   poisonTotal: number;
   frenzy: boolean;
   relics: string[];
+  potions: string[];
+  potionSlots: number;
+  /** 전투 한정 누적 카운터 (유물 시너지) */
+  counters: Record<string, number>;
+  firstTurnDone: boolean;
+  stage: number;
+}
+
+/* ─────────── 런 구조 ─────────── */
+
+export type ActId = 1 | 2 | 3;
+export type NodeKind = "battle" | "elite" | "shop" | "rest" | "event" | "boss";
+export type EventKindId = "osha" | "dansimi" | "auction" | "tribunal";
+
+export interface MapNode {
+  kind: NodeKind;
+  title: string;
+  subtitle: string;
+  sprite: string;
+  enemies?: string[];
+  event?: EventKindId;
+}
+
+export interface ActMap {
+  act: ActId;
+  name: string;
+  tagline: string;
+  accent: string;
+  /** floors[n] = (n+1)층에서 고를 수 있는 노드들 */
+  floors: MapNode[][];
+  boss: MapNode;
 }
 
 export interface RunState {
@@ -171,11 +219,18 @@ export interface RunState {
   gold: number;
   deck: CardInstance[];
   relics: string[];
+  potions: string[];
+  potionSlots: number;
+  act: ActId;
+  /** 막 안에서의 층 (1~5 일반, 6 보스) */
+  floorInAct: number;
+  /** 전체 진행 층 (1~18) */
   floor: number;
-  maxFloor: number;
+  map: ActMap[];
   seed: number;
   cleared: boolean;
   dead: boolean;
   battlesWon: number;
   score: number;
+  removeCost: number;
 }

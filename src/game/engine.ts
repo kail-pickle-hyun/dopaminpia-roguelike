@@ -1,6 +1,7 @@
-import { CARDS, WEAPON_POOL } from "./cards";
-import { ENEMIES, EnemyTemplate } from "./enemies";
+import { CARDS, WEAPON_POOL, cardBaseCost, cardEffects } from "./cards";
+import { ENEMIES, type EnemyTemplate } from "./enemies";
 import { RELICS } from "./relics";
+import { POTIONS } from "./potions";
 import { RULES, RULE_POOL } from "./rules";
 import type {
   ActiveRule,
@@ -19,9 +20,9 @@ export const DRAW_PER_TURN = 5;
 export const TITAN_FLAT = 4;
 export const TITAN_REFLECT = 6;
 export const CORE_ON_ATTACK = 6;
-export const CORE_PER_ENERGY = 18;
+export const CORE_PER_ENERGY = 14;
 export const POISON_SWEET_SPOT = 8;
-export const POISON_DECAY = 2;
+export const POISON_DECAY = 3;
 
 /* ───────────────────────── 유틸 ───────────────────────── */
 
@@ -65,6 +66,14 @@ function hasRule(s: CombatState, id: string): boolean {
   return s.rules.some((r) => r.id === id);
 }
 
+export function hasRelic(s: { relics: string[] }, id: string): boolean {
+  return s.relics.includes(id);
+}
+
+function relicValue(s: { relics: string[] }, field: "energyBonus" | "drawBonus" | "startDopamine" | "startReflect" | "goldBonus" | "startHeal"): number {
+  return s.relics.reduce((acc, id) => acc + (RELICS[id]?.[field] ?? 0), 0);
+}
+
 /* ───────────────────────── 생성 ───────────────────────── */
 
 export interface NewCombatOptions {
@@ -75,6 +84,9 @@ export interface NewCombatOptions {
   hp: number;
   maxHp: number;
   relics: string[];
+  potions?: string[];
+  potionSlots?: number;
+  gold?: number;
 }
 
 export function makeInst(id: string, upgraded = false, uid?: string): CardInstance {
@@ -96,14 +108,15 @@ export function enemyFromTemplate(t: EnemyTemplate, index: number): Enemy {
     elite: t.elite,
     boss: t.boss,
     dead: false,
+    ruleMaker: t.ruleMaker,
   };
 }
 
 export function createCombat(o: NewCombatOptions): CombatState {
-  const relicEnergy = o.relics.reduce((acc, r) => acc + (RELICS[r]?.energyBonus ?? 0), 0);
-  const relicDraw = o.relics.reduce((acc, r) => acc + (RELICS[r]?.drawBonus ?? 0), 0);
-  const startDopamine = o.relics.reduce((acc, r) => acc + (RELICS[r]?.startDopamine ?? 0), 0);
-  const startReflect = o.relics.reduce((acc, r) => acc + (RELICS[r]?.startReflect ?? 0), 0);
+  const energyBonus = relicValue({ relics: o.relics }, "energyBonus");
+  const startDopamine = relicValue({ relics: o.relics }, "startDopamine");
+  const startReflect = relicValue({ relics: o.relics }, "startReflect");
+  const startHeal = relicValue({ relics: o.relics }, "startHeal");
 
   const state: CombatState = {
     seed: o.seed >>> 0,
@@ -112,11 +125,11 @@ export function createCombat(o: NewCombatOptions): CombatState {
     phase: "player",
     turn: 0,
     player: {
-      hp: o.hp,
+      hp: Math.min(o.maxHp, o.hp + startHeal),
       maxHp: o.maxHp,
       block: 0,
-      energy: 3 + relicEnergy,
-      maxEnergy: 3 + relicEnergy,
+      energy: 3 + energyBonus,
+      maxEnergy: 3 + energyBonus,
       reflect: startReflect,
       thorns: 0,
       weak: 0,
@@ -136,18 +149,31 @@ export function createCombat(o: NewCombatOptions): CombatState {
     attackerHits: 0,
     rules: [],
     cardsPlayedThisTurn: 0,
+    cardsPlayedTotal: 0,
+    skillsPlayed: 0,
+    attacksPlayed: 0,
+    zeroCostPlayed: 0,
     forcedEnd: false,
     fx: [],
     log: [],
     seq: 1,
+    gold: o.gold ?? 0,
     goldEarned: 0,
     target: 0,
     poisonTotal: 0,
     frenzy: false,
     relics: [...o.relics],
+    potions: [...(o.potions ?? [])],
+    potionSlots: o.potionSlots ?? 3,
+    counters: {},
+    firstTurnDone: false,
+    stage: 0,
   };
 
-  // 보유 카드 중복 방지용 uid 재발급
+  if (hasRelic(state, "solomon_thread")) {
+    for (const e of state.enemies) e.weak += 1;
+  }
+
   const deck = o.deck.map((c, i) => ({ ...c, uid: c.uid || `${c.id}-${i}` }));
   state.drawPile = shuffle(deck, state);
   log(state, "전투 시작", "info");
@@ -164,9 +190,10 @@ export function startPlayerTurn(s: CombatState, first = false) {
   s.player.block = 0;
   s.player.thorns = 0;
   if (!first) s.player.reflect = 0;
+  s.counters.firstAttackUsed = 0;
 
-  // 보스 규칙 재설정
-  if (s.enemies.some((e) => e.boss && !e.dead)) {
+  // 규칙파괴자 보스만 매 턴 규칙을 바꾼다
+  if (s.enemies.some((e) => e.boss && e.ruleMaker && !e.dead)) {
     const id = RULE_POOL[Math.floor(rnd(s) * RULE_POOL.length)];
     const rule: ActiveRule = RULES[id];
     s.rules = [rule];
@@ -178,14 +205,18 @@ export function startPlayerTurn(s: CombatState, first = false) {
 
   let energy = s.player.maxEnergy;
   if (hasRule(s, "energy_minus")) energy -= 1;
+  if (first) {
+    energy += s.relics.reduce((a, id) => a + (RELICS[id]?.firstTurnEnergy ?? 0), 0);
+  }
   s.player.energy = Math.max(0, energy);
 
-  const relicDraw = s.relics.reduce((acc, r) => acc + (RELICS[r]?.drawBonus ?? 0), 0);
-  let draw = DRAW_PER_TURN + relicDraw;
+  let draw = DRAW_PER_TURN + relicValue(s, "drawBonus");
+  if (first) draw += s.relics.reduce((a, id) => a + (RELICS[id]?.firstTurnDraw ?? 0), 0);
   if (hasRule(s, "draw_minus")) draw -= 1;
   s.player.weak = Math.max(0, s.player.weak);
 
   drawCards(s, Math.max(1, draw));
+  s.firstTurnDone = true;
   log(s, `${s.turn}턴 시작`, "info");
 }
 
@@ -208,17 +239,17 @@ export function drawCards(s: CombatState, n: number) {
 
 /* ───────────────────────── 코스트 ───────────────────────── */
 
-export function effectiveCost(s: CombatState, def: CardDef): number {
-  let cost = def.cost;
-  if (def.cost > 0 && def.cost % 2 === 1 && hasRule(s, "odd_cost_up")) cost += 1;
-  if (def.cost > 0 && def.cost % 2 === 0 && hasRule(s, "even_cost_up")) cost += 1;
+export function effectiveCost(s: CombatState, def: CardDef, upgraded = false): number {
+  let cost = cardBaseCost(def, upgraded);
+  if (cost > 0 && cost % 2 === 1 && hasRule(s, "odd_cost_up")) cost += 1;
+  if (cost > 0 && cost % 2 === 0 && hasRule(s, "even_cost_up")) cost += 1;
   return cost;
 }
 
 export function canPlay(s: CombatState, card: CardInstance): boolean {
   const def = CARDS[card.id];
   if (!def) return false;
-  return s.phase === "player" && s.player.energy >= effectiveCost(s, def);
+  return s.phase === "player" && s.player.energy >= effectiveCost(s, def, card.upgraded);
 }
 
 /* ───────────────────────── 피해 ───────────────────────── */
@@ -266,11 +297,17 @@ function hurtPlayer(s: CombatState, amount: number, source?: Enemy) {
     if (reflect > 0) {
       dealDamageToEnemy(s, source, reflect);
       log(s, `피해 반사 ${reflect}`, "good");
+      if (hasRelic(s, "thornmail")) {
+        s.player.block += 2;
+        log(s, "가시 갑옷: 방어도 +2", "good");
+      }
+      if (hasRelic(s, "dopaminepump")) s.dopamine += 1;
     }
     if (s.player.thorns > 0) {
       source.poison += s.player.thorns;
       fx(s, "poison", "enemy", s.player.thorns, source.key);
       log(s, `${source.name}에게 중독 +${s.player.thorns}`, "good");
+      if (hasRelic(s, "dopaminepump")) s.dopamine += 1;
     }
   }
 }
@@ -279,7 +316,7 @@ function damageMultiplier(s: CombatState): number {
   let m = 1;
   if (s.player.weak > 0) m *= 0.75;
   if (hasRule(s, "damage_down")) m *= 0.75;
-  if (s.char === "pudding" && s.player.hp <= s.player.maxHp / 2) m *= 1.5;
+  if (s.char === "pudding" && s.player.hp <= s.player.maxHp / 2) m *= 1.4;
   return m;
 }
 
@@ -293,7 +330,7 @@ export function playCard(state: CombatState, handIndex: number, targetIndex?: nu
   const def = CARDS[inst.id];
   if (!def) return s;
 
-  const cost = effectiveCost(s, def);
+  const cost = effectiveCost(s, def, inst.upgraded);
   if (s.player.energy < cost) {
     log(s, "에너지가 부족하다", "bad");
     return s;
@@ -304,6 +341,9 @@ export function playCard(state: CombatState, handIndex: number, targetIndex?: nu
 
   s.player.energy -= cost;
   s.hand.splice(handIndex, 1);
+  if (def.type === "attack") s.attacksPlayed += 1;
+  if (def.type === "skill") s.skillsPlayed += 1;
+  if (cost === 0) s.zeroCostPlayed += 1;
   resolveCard(s, def, inst);
 
   if (def.exhaust) {
@@ -313,6 +353,26 @@ export function playCard(state: CombatState, handIndex: number, targetIndex?: nu
   }
 
   s.cardsPlayedThisTurn += 1;
+  s.cardsPlayedTotal += 1;
+
+  // 유물 시너지: 3번째 카드 / 4장마다 / 스킬·공격 누적
+  if (s.cardsPlayedThisTurn === 3 && hasRelic(s, "metronome")) {
+    s.player.energy += 1;
+    log(s, "메트로놈: 에너지 +1", "good");
+  }
+  if (s.cardsPlayedTotal % 4 === 0 && hasRelic(s, "verdict_seal")) {
+    s.player.block += 5;
+    fx(s, "block", "player", 5);
+    log(s, "판결 인장: 방어도 +5", "good");
+  }
+  if (def.type === "skill" && s.skillsPlayed % 3 === 0 && hasRelic(s, "skillbook")) {
+    s.player.energy += 1;
+    log(s, "스킬북: 에너지 +1", "good");
+  }
+  if (def.type === "attack" && s.attacksPlayed % 3 === 0 && hasRelic(s, "ambition_core")) {
+    s.player.energy += 1;
+    log(s, "야망의 동력로: 에너지 +1", "good");
+  }
   if (hasRule(s, "three_cards_stop") && s.cardsPlayedThisTurn >= 3) {
     s.forcedEnd = true;
     log(s, "규칙: 3장 사용 — 강제 턴 종료", "bad");
@@ -329,18 +389,19 @@ export function playCard(state: CombatState, handIndex: number, targetIndex?: nu
 
 function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
   const up = inst.upgraded;
+  const effects = cardEffects(def, up);
   const dmgFlat =
-    (up ? 3 : 0) +
     (s.titan > 0 ? TITAN_FLAT : 0) +
-    (s.char === "pudding" ? Math.floor(s.dopamine / 2) : 0);
-  const blockFlat = (up ? 3 : 0) + (s.titan > 0 ? TITAN_FLAT : 0);
+    (s.char === "pudding" ? Math.floor(s.dopamine / 2) : 0) +
+    s.player.strength;
+  const blockFlat = (up && !def.up ? 3 : 0) + (s.titan > 0 ? TITAN_FLAT : 0);
   let tagBonus = 0;
 
   if (def.tag) {
     if (def.tag && s.lastTag && def.tag !== s.lastTag && s.char === "ordinary") {
       s.cycle += 1;
-      tagBonus = 3;
-      log(s, `무기 순환 ${s.cycle} (${s.lastTag}→${def.tag}) 피해 +3`, "good");
+      tagBonus = 5;
+      log(s, `무기 순환 ${s.cycle} (${s.lastTag}→${def.tag}) 피해 +5`, "good");
       if (s.cycle % 3 === 0) {
         if (s.cycle % 6 === 0) {
           drawCards(s, 1);
@@ -377,35 +438,42 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
     }
   }
 
-  for (const e of def.effects) {
+  const cost = effectiveCost(s, def, up);
+
+  for (const e of effects) {
     switch (e.kind) {
       case "damage": {
         const hits = e.hits ?? 1;
         let base = (e.amount ?? 0) + dmgFlat + tagBonus;
         if (inst.id === "eb_finale") {
           const t = vulnerableEnemy(s);
-          base = (t?.poison ?? 0) * 3 + dmgFlat;
+          base = (t?.poison ?? 0) * (up ? 4 : 3) + dmgFlat;
         }
         if (inst.id === "pd_burst") {
-          base = s.dopamine * 5;
+          base = s.dopamine * (up ? 7 : 5);
         }
-        const per = Math.max(0, Math.round(base * damageMultiplier(s)));
+        if (sniperBonus(s, hits)) base += 2;
+        if (cost >= 3 && hasRelic(s, "amplifier")) base = Math.round(base * 1.3);
+        base += goldBonusDamage(s);
+
         if (e.all) {
           for (const enemy of s.enemies) {
             if (enemy.dead) continue;
-            for (let h = 0; h < hits; h += 1) dealDamageToEnemy(s, enemy, per);
+            for (let h = 0; h < hits; h += 1) {
+              hitEnemy(s, enemy, base, h);
+            }
           }
         } else {
           const target = vulnerableEnemy(s);
           if (target) {
             for (let h = 0; h < hits; h += 1) {
               if (target.dead) break;
-              dealDamageToEnemy(s, target, per);
+              hitEnemy(s, target, base, h);
             }
           }
         }
         if (inst.id === "pd_burst") {
-          log(s, `도파민 폭발! ${s.dopamine} × 5 = ${per}`, "good");
+          log(s, `도파민 폭발! ${s.dopamine} × ${up ? 7 : 5} = ${Math.round(base * damageMultiplier(s))}`, "good");
           s.dopamine = 0;
         }
         if (inst.id === "mk_redscreen" && s.core >= 30) {
@@ -420,7 +488,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
       }
       case "block": {
         let amount = (e.amount ?? 0) + blockFlat;
-        if (s.char === "pudding" && s.player.hp <= s.player.maxHp / 2) amount = Math.round(amount * 1.5);
+        if (s.char === "pudding" && s.player.hp <= s.player.maxHp / 2) amount = Math.round(amount * 1.4);
         if (hasRule(s, "block_halved")) amount = Math.floor(amount / 2);
         s.player.block += amount;
         fx(s, "block", "player", amount);
@@ -434,7 +502,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
         s.player.energy += e.amount ?? 1;
         break;
       case "poison": {
-        let amount = (e.amount ?? 0) + (up ? 1 : 0);
+        let amount = (e.amount ?? 0) + (up && !def.up ? 1 : 0);
         if (hasRule(s, "poison_halved")) amount = Math.floor(amount / 2);
         if (amount <= 0) break;
         if (e.all) {
@@ -466,10 +534,18 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
         log(s, `도파민 +${e.amount ?? 1} (${s.dopamine})`, "good");
         break;
       case "weaken": {
-        const target = vulnerableEnemy(s);
-        if (target) {
-          target.weak += e.amount ?? 1;
-          log(s, `${target.name} 약화 ${target.weak}`, "good");
+        const amount = e.amount ?? 1;
+        if (e.all) {
+          for (const enemy of s.enemies) {
+            if (!enemy.dead) enemy.weak += amount;
+          }
+          log(s, `모든 적 약화 ${amount}`, "good");
+        } else {
+          const target = vulnerableEnemy(s);
+          if (target) {
+            target.weak += amount;
+            log(s, `${target.name} 약화 ${target.weak}`, "good");
+          }
         }
         break;
       }
@@ -482,7 +558,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
         log(s, `가시 +${e.amount ?? 1} (피격 시 중독)`, "info");
         break;
       case "heal": {
-        const amount = (e.amount ?? 0) + (up ? 2 : 0);
+        const amount = (e.amount ?? 0) + (up && !def.up ? 2 : 0);
         s.player.hp = Math.min(s.player.maxHp, s.player.hp + amount);
         fx(s, "heal", "player", amount);
         log(s, `체력 +${amount}`, "good");
@@ -503,7 +579,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
           log(s, "다음 투자 성공률 +25%", "good");
           break;
         }
-        resolveInvest(s, inst.id, e.amount);
+        resolveInvest(s, inst.id, e.amount, up);
         break;
       }
       case "addCard": {
@@ -523,10 +599,38 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
         break;
     }
   }
+
+  if (cost === 0 && hasRelic(s, "zerocore")) {
+    s.player.block += 3;
+    fx(s, "block", "player", 3);
+    log(s, "제로코어: 방어도 +3", "good");
+  }
 }
 
-function resolveInvest(s: CombatState, cardId: string, amount: number) {
-  const base = 0.45;
+function sniperBonus(s: CombatState, hits: number): boolean {
+  return hits === 1 && hasRelic(s, "sniper");
+}
+
+function goldBonusDamage(s: CombatState): number {
+  if (!hasRelic(s, "goldstandard")) return 0;
+  return Math.floor((s.gold + s.goldEarned) / 15);
+}
+
+function hitEnemy(s: CombatState, enemy: Enemy, base: number, hitIndex: number) {
+  let raw = base;
+  if (hitIndex === 0 && hasRelic(s, "puppet_string") && s.counters.firstAttackUsed === 0) {
+    raw += 8;
+    s.counters.firstAttackUsed = 1;
+  }
+  let m = damageMultiplier(s);
+  if (enemy.weak > 0 && hasRelic(s, "shatteredmirror")) m *= 1.25;
+  let per = Math.max(0, Math.round(raw * m));
+  if (hasRelic(s, "combochip")) per += 1;
+  dealDamageToEnemy(s, enemy, per);
+}
+
+function resolveInvest(s: CombatState, cardId: string, amount: number, upgraded = false) {
+  const base = 0.4;
   const chance = Math.min(0.95, base + s.investBonus / 100);
   const roll = rnd(s);
   const success = roll < chance;
@@ -535,9 +639,7 @@ function resolveInvest(s: CombatState, cardId: string, amount: number) {
     const dmg = Math.round(amount * 2 * damageMultiplier(s));
     const target = vulnerableEnemy(s);
     if (target) {
-      for (let h = 0; h < (cardId === "pd_allin" ? 1 : 1); h += 1) {
-        dealDamageToEnemy(s, target, dmg);
-      }
+      dealDamageToEnemy(s, target, dmg);
     }
     s.goldEarned += cardId === "pd_allin" ? 10 : 5;
     s.dopamine += 1;
@@ -546,12 +648,98 @@ function resolveInvest(s: CombatState, cardId: string, amount: number) {
   } else {
     s.dopamine += cardId === "pd_allin" ? 4 : 3;
     if (cardId === "pd_allin") {
-      s.player.hp = Math.max(0, s.player.hp - 6);
-      fx(s, "enemy_hit", "player", 6);
+      const self = upgraded ? 4 : 6;
+      s.player.hp = Math.max(0, s.player.hp - self);
+      fx(s, "enemy_hit", "player", self);
     }
     fx(s, "invest_fail", "player");
     log(s, `투자 실패... 도파민 +${cardId === "pd_allin" ? 4 : 3}`, "bad");
   }
+}
+
+/* ───────────────────────── 포션 ───────────────────────── */
+
+export function usePotion(state: CombatState, index: number, targetIndex?: number): CombatState {
+  const s = clone(state);
+  if (s.phase !== "player") return s;
+  const id = s.potions[index];
+  if (!id) return s;
+  const def = POTIONS[id];
+  if (!def) return s;
+
+  if (targetIndex !== undefined && s.enemies[targetIndex] && !s.enemies[targetIndex].dead) {
+    s.target = targetIndex;
+  }
+
+  for (const op of def.ops) {
+    switch (op.op) {
+      case "heal": {
+        const amount = op.amount ?? 0;
+        s.player.hp = Math.min(s.player.maxHp, s.player.hp + amount);
+        fx(s, "heal", "player", amount);
+        log(s, `${def.name}: 체력 +${amount}`, "good");
+        break;
+      }
+      case "block": {
+        const amount = op.amount ?? 0;
+        s.player.block += hasRule(s, "block_halved") ? Math.floor(amount / 2) : amount;
+        fx(s, "block", "player", amount);
+        log(s, `${def.name}: 방어도 +${amount}`, "info");
+        break;
+      }
+      case "poison": {
+        const amount = op.amount ?? 0;
+        const target = vulnerableEnemy(s);
+        if (target) {
+          target.poison += amount;
+          s.poisonTotal += amount;
+          fx(s, "poison", "enemy", amount, target.key);
+          log(s, `${def.name}: ${target.name} 중독 +${amount}`, "good");
+        }
+        break;
+      }
+      case "damage_all": {
+        const amount = op.amount ?? 0;
+        for (const enemy of s.enemies) {
+          if (!enemy.dead) dealDamageToEnemy(s, enemy, Math.round(amount * damageMultiplier(s)));
+        }
+        log(s, `${def.name}: 모든 적에게 피해 ${amount}`, "good");
+        break;
+      }
+      case "energy":
+        s.player.energy += op.amount ?? 1;
+        log(s, `${def.name}: 에너지 +${op.amount ?? 1}`, "good");
+        break;
+      case "draw":
+        drawCards(s, op.amount ?? 1);
+        break;
+      case "strength":
+        s.player.strength += op.amount ?? 1;
+        log(s, `${def.name}: 힘 +${op.amount ?? 1}`, "good");
+        break;
+      case "weak_all":
+        for (const enemy of s.enemies) if (!enemy.dead) enemy.weak += op.amount ?? 1;
+        break;
+      case "cleanse":
+        s.player.weak = 0;
+        log(s, `${def.name}: 약화 해제`, "good");
+        break;
+      default:
+        break;
+    }
+  }
+
+  s.potions.splice(index, 1);
+  fx(s, "potion", "player", undefined, undefined, def.short);
+  if (s.enemies.every((e) => e.dead)) finishWin(s);
+  return s;
+}
+
+export function discardPotion(state: CombatState, index: number): CombatState {
+  const s = clone(state);
+  if (!s.potions[index]) return s;
+  s.potions.splice(index, 1);
+  return s;
 }
 
 /* ───────────────────────── 턴 종료 ───────────────────────── */
@@ -559,6 +747,14 @@ function resolveInvest(s: CombatState, cardId: string, amount: number) {
 export function endTurn(state: CombatState): CombatState {
   const s = clone(state);
   if (s.phase !== "player") return s;
+
+  // 예비 배터리: 남은 에너지 → 방어도
+  if (hasRelic(s, "battery") && s.player.energy > 0) {
+    const gain = s.player.energy * 3;
+    s.player.block += gain;
+    fx(s, "block", "player", gain);
+    log(s, `예비 배터리: 남은 에너지 → 방어도 +${gain}`, "good");
+  }
 
   // MK 유물: 남은 에너지 → 코어
   if (s.char === "mk") {
@@ -590,11 +786,13 @@ export function endTurn(state: CombatState): CombatState {
     // 중독 틱
     if (e.poison > 0) {
       let dmg = e.poison;
-      if (e.poison >= POISON_SWEET_SPOT) dmg = Math.ceil(dmg * 1.2);
+      if (e.poison >= POISON_SWEET_SPOT) dmg = Math.ceil(dmg * 1.15);
+      if (hasRelic(s, "catalyst")) dmg = Math.ceil(dmg * 1.2);
       e.hp = Math.max(0, e.hp - dmg);
-      e.poison = Math.max(0, e.poison - POISON_DECAY);
+      const decay = hasRelic(s, "venomfang") ? 1 : POISON_DECAY;
+      e.poison = Math.max(0, e.poison - decay);
       fx(s, "poison", "enemy", dmg, e.key);
-      log(s, `${e.name} 중독 피해 ${dmg} (달콤한 독${e.poison + POISON_DECAY >= POISON_SWEET_SPOT ? " 발동" : ""})`, "good");
+      log(s, `${e.name} 중독 피해 ${dmg} (달콤한 독${e.poison + decay >= POISON_SWEET_SPOT ? " 발동" : ""})`, "good");
       if (e.hp <= 0) {
         e.dead = true;
         log(s, `${e.name} 중독사`, "good");

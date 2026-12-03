@@ -1,36 +1,15 @@
-import { CARDS, rewardPool } from "./cards";
+import { CARDS, cardText, rewardPool } from "./cards";
 import { characterById, starterDeck } from "./characters";
-import { RELICS } from "./relics";
-import type { CardDef, CardInstance, CharId, RunState } from "./types";
+import { RELICS, bossRelicPool, NORMAL_RELICS } from "./relics";
+import { POTION_IDS, POTIONS } from "./potions";
+import { createMap, floorOptions, actMapOf } from "./map";
+import type { ActId, CardDef, CardInstance, CharId, MapNode, RunState } from "./types";
 import { makeInst } from "./engine";
 
-export interface FloorInfo {
-  floor: number;
-  kind: "battle" | "event" | "shop" | "elite" | "boss";
-  title: string;
-  subtitle: string;
-  sprite?: string;
-  enemies?: string[];
-}
+export const FLOORS_PER_ACT = 6;
 
-export const FLOORS: FloorInfo[] = [
-  { floor: 1, kind: "battle", title: "1층 · 폐허 입구", subtitle: "글리치 인형이 길을 막는다", sprite: "/sprites/enemy_mob.png", enemies: ["doll"] },
-  { floor: 2, kind: "battle", title: "2층 · 중계 부스", subtitle: "전투를 뚫거나, 오사·단심이의 이벤트를 택한다", sprite: "/sprites/enemy_mob.png", enemies: ["doll", "imp"] },
-  { floor: 3, kind: "shop", title: "3층 · 3월토끼의 상점", subtitle: "골드로 카드와 유물을 산다", sprite: "/sprites/march_rabbit.png" },
-  { floor: 4, kind: "elite", title: "4층 · 결투장", subtitle: "엘리트 야망", sprite: "/sprites/enemy_elite.png", enemies: ["elite"] },
-  { floor: 5, kind: "boss", title: "5층 · 룰브레이커의 왕좌", subtitle: "Mystery, 규칙파괴자", sprite: "/sprites/mystery_boss.png", enemies: ["boss"] },
-];
-
-export function floorInfo(floor: number): FloorInfo {
-  return FLOORS.find((f) => f.floor === floor) ?? FLOORS[FLOORS.length - 1];
-}
-
-function lcg(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
+export function charHp(char: CharId): number {
+  return characterById(char).hp;
 }
 
 /** 캐릭터별 시작 유물 id (characters.ts의 relic 이름과 1:1) */
@@ -45,99 +24,230 @@ export function starterRelic(char: CharId): string {
   return STARTER_RELIC[char];
 }
 
+export function globalFloor(act: ActId, floorInAct: number): number {
+  return (act - 1) * FLOORS_PER_ACT + floorInAct;
+}
+
+export function potionSlotsFor(relics: string[]): number {
+  return 3 + relics.reduce((acc, id) => acc + (RELICS[id]?.potionSlots ?? 0), 0);
+}
+
 export function createRun(char: CharId, seed = Date.now()): RunState {
   const c = characterById(char);
   const deck: CardInstance[] = starterDeck(char).map((id, i) => makeInst(id, false, `${id}-d${i}`));
+  const relics = [STARTER_RELIC[char]];
   return {
     char,
     hp: c.hp,
     maxHp: c.hp,
-    gold: 40,
+    gold: 60,
     deck,
-    relics: [STARTER_RELIC[char]],
+    relics,
+    potions: [],
+    potionSlots: potionSlotsFor(relics),
+    act: 1,
+    floorInAct: 1,
     floor: 1,
-    maxFloor: 5,
+    map: createMap(seed),
     seed: seed >>> 0,
     cleared: false,
     dead: false,
     battlesWon: 0,
     score: 0,
+    removeCost: 75,
   };
 }
+
+export function currentOptions(run: RunState): MapNode[] {
+  return floorOptions(run.map, run.act, run.floorInAct);
+}
+
+export function currentActName(run: RunState): string {
+  return actMapOf(run.map, run.act).name;
+}
+
+/* ─────────── 유물 ─────────── */
+
+export function addRelic(run: RunState, id: string): RunState {
+  if (run.relics.includes(id)) return run;
+  const def = RELICS[id];
+  const relics = [...run.relics, id];
+  const maxHpGain = def?.maxHpBonus ?? 0;
+  return {
+    ...run,
+    relics,
+    maxHp: run.maxHp + maxHpGain,
+    hp: run.hp + maxHpGain,
+    potionSlots: potionSlotsFor(relics),
+  };
+}
+
+export function shopDiscount(run: RunState): number {
+  return Math.min(0.6, run.relics.reduce((acc, id) => acc + (RELICS[id]?.shopDiscount ?? 0), 0));
+}
+
+export function shopPrice(run: RunState, base: number): number {
+  return Math.max(1, Math.round(base * (1 - shopDiscount(run))));
+}
+
+/* ─────────── 보상 ─────────── */
 
 export interface CardChoice {
   def: CardDef;
   upgraded: boolean;
 }
 
-export function rollRewards(char: CharId, seed: number, count = 3): CardChoice[] {
+export function rollRewards(char: CharId, seed: number, count = 3, act: ActId = 1): CardChoice[] {
   const pool = rewardPool(char);
   const r = lcg(seed);
   const picks: CardChoice[] = [];
   const used = new Set<string>();
+  const upChance = act === 1 ? 0.15 : act === 2 ? 0.28 : 0.4;
   let guard = 0;
-  while (picks.length < count && guard < 200) {
+  while (picks.length < count && guard < 300) {
     guard += 1;
     const def = pool[Math.floor(r() * pool.length)];
     if (used.has(def.id)) continue;
     used.add(def.id);
-    const upgraded = def.rarity === "rare" ? false : r() < 0.18;
-    picks.push({ def, upgraded });
+    picks.push({ def, upgraded: r() < upChance });
   }
   return picks;
 }
 
+export function rollPotionReward(seed: number): string {
+  const r = lcg(seed);
+  return POTION_IDS[Math.floor(r() * POTION_IDS.length)];
+}
+
+export function rollBossRelics(act: 1 | 2, seed: number): string[] {
+  const pool = [...bossRelicPool(act)];
+  const r = lcg(seed);
+  const picks: string[] = [];
+  while (picks.length < 3 && pool.length > 0) {
+    const i = Math.floor(r() * pool.length);
+    picks.push(pool.splice(i, 1)[0]);
+  }
+  return picks;
+}
+
+export function battleGold(act: ActId, kind: "battle" | "elite" | "boss"): number {
+  const base = kind === "battle" ? 22 + act * 4 : kind === "elite" ? 48 + act * 8 : 85 + act * 10;
+  return base;
+}
+
+/* ─────────── 상점 ─────────── */
+
 export interface ShopItem {
-  kind: "card" | "relic" | "heal";
+  kind: "card" | "relic" | "potion" | "remove" | "heal";
   id: string;
   name: string;
   desc: string;
   price: number;
   upgraded?: boolean;
   sold?: boolean;
+  color?: string;
 }
 
-export function rollShop(char: CharId, seed: number, ownedRelics: string[]): ShopItem[] {
+export function rollShop(run: RunState, seed: number, act: ActId): ShopItem[] {
   const r = lcg(seed);
-  const cards = rollRewards(char, seed + 17, 3);
-  const items: ShopItem[] = cards.map((c, i) => ({
+  const cards = rollRewards(run.char, seed + 17, 3, act);
+  const items: ShopItem[] = cards.map((c) => ({
     kind: "card",
     id: c.def.id,
     name: c.def.name + (c.upgraded ? "+" : ""),
-    desc: c.def.text,
-    price: 45 + Math.round(r() * 20) + (c.def.rarity === "rare" ? 25 : 0),
+    desc: cardText(c.def, c.upgraded),
+    price: shopPrice(run, 42 + Math.round(r() * 22) + (c.def.rarity === "rare" ? 28 : c.def.rarity === "uncommon" ? 12 : 0)),
     upgraded: c.upgraded,
   }));
 
-  const available = Object.values(RELICS).filter(
-    (rel) => !rel.owner && !ownedRelics.includes(rel.id),
-  );
-  const picks: string[] = [];
+  const available = NORMAL_RELICS.filter((rel) => !run.relics.includes(rel.id));
+  const relicPicks: string[] = [];
   let guard = 0;
-  while (picks.length < 2 && guard < 50 && available.length > 0) {
+  while (relicPicks.length < 2 && guard < 60 && available.length > 0) {
     guard += 1;
     const rel = available[Math.floor(r() * available.length)];
-    if (picks.includes(rel.id)) continue;
-    picks.push(rel.id);
+    if (relicPicks.includes(rel.id)) continue;
+    relicPicks.push(rel.id);
   }
-  for (const id of picks) {
+  for (const id of relicPicks) {
     const rel = RELICS[id];
     items.push({
       kind: "relic",
       id,
       name: rel.name,
       desc: rel.desc,
-      price: 85 + Math.round(r() * 30),
+      price: shopPrice(run, rel.rarity === "rare" ? 125 : rel.rarity === "uncommon" ? 105 : 85),
     });
   }
-  items.push({ kind: "heal", id: "potion", name: "도파민 에너지 드링크", desc: "체력 15 회복", price: 35 });
+
+  const potionIds: string[] = [];
+  while (potionIds.length < 2) {
+    const id = POTION_IDS[Math.floor(r() * POTION_IDS.length)];
+    if (potionIds.includes(id)) continue;
+    potionIds.push(id);
+  }
+  for (const id of potionIds) {
+    const p = POTIONS[id];
+    items.push({ kind: "potion", id, name: p.name, desc: p.desc, price: shopPrice(run, 48), color: p.color });
+  }
+
+  items.push({
+    kind: "remove",
+    id: "remove",
+    name: "카드 제거",
+    desc: "덱에서 카드 1장을 영구 삭제한다.",
+    price: shopPrice(run, run.removeCost),
+  });
+
   return items;
 }
 
-export function battleGold(floor: number): number {
-  return [0, 18, 24, 0, 40, 70][floor] ?? 20;
+/* ─────────── 휴식 ─────────── */
+
+export function restHealAmount(run: RunState): number {
+  const bonus = run.relics.reduce((acc, id) => acc + (RELICS[id]?.restBonus ?? 0), 0);
+  return Math.round(run.maxHp * 0.3 * (1 + bonus));
+}
+
+export function healRun(run: RunState, amount: number): RunState {
+  return { ...run, hp: Math.min(run.maxHp, run.hp + amount) };
+}
+
+export function upgradeCardAt(run: RunState, index: number): RunState {
+  return { ...run, deck: run.deck.map((c, i) => (i === index ? { ...c, upgraded: true } : c)) };
+}
+
+export function removeCardAt(run: RunState, index: number): RunState {
+  return { ...run, deck: run.deck.filter((_, i) => i !== index) };
+}
+
+/* ─────────── 진행 ─────────── */
+
+export function advanceFloor(run: RunState): RunState {
+  const nextInAct = run.floorInAct + 1;
+  return { ...run, floorInAct: nextInAct, floor: globalFloor(run.act, nextInAct) };
+}
+
+export function nextAct(run: RunState): RunState {
+  if (run.act >= 3) return run;
+  const act = (run.act + 1) as ActId;
+  return { ...run, act, floorInAct: 1, floor: globalFloor(act, 1) };
+}
+
+export function battleBonusGold(run: RunState, kind: "battle" | "elite" | "boss"): number {
+  const badge = run.relics.reduce((acc, id) => acc + (RELICS[id]?.goldBonus ?? 0), 0);
+  const elite = kind === "elite" ? run.relics.reduce((acc, id) => acc + (RELICS[id]?.eliteGold ?? 0), 0) : 0;
+  return badge + elite;
 }
 
 export function cardById(id: string): CardDef {
   return CARDS[id];
+}
+
+function lcg(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
 }
