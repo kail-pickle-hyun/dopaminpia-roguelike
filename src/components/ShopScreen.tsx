@@ -35,7 +35,7 @@ export default function ShopScreen({
     <div className="relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.92), rgba(11,12,20,0.82))" }} />
-      <div className="relative z-10 mx-auto max-w-4xl px-3 pb-[92px] pt-5 sm:px-4">
+      <div className="relative z-10 mx-auto max-w-4xl px-3 pb-[176px] pt-5 sm:px-4">
         <div className="mb-3 flex items-end gap-2.5">
           <img src="/sprites/march_rabbit.png" alt="3월토끼" className="pixel h-[84px] w-auto shrink-0 object-contain sm:h-[112px]" style={{ filter: "drop-shadow(0 0 14px rgba(240,180,41,0.45))" }} />
           <div className="min-w-0 flex-1">
@@ -56,7 +56,12 @@ export default function ShopScreen({
           </div>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="mb-2 px-1 text-[10px] leading-relaxed text-white/35">
+          · 카드 제거는 덱에서 1장을 영구 삭제한다. (가격은 제거할 때마다 오른다)
+          <br />· 유물 {Object.keys(RELICS).length}종 · 포션 {Object.keys(POTIONS).length}종이 상점·보상·이벤트에서 나온다.
+        </div>
+
+        <div className="grid gap-1.5 sm:grid-cols-2">
           {stock.map((item, i) => {
             const sold = item.sold;
             const afford = run.gold >= item.price;
@@ -66,15 +71,15 @@ export default function ShopScreen({
             return (
               <div
                 key={`${item.kind}-${item.id}-${i}`}
-                className={`pixel-frame flex items-center gap-2.5 p-2.5 ${sold ? "opacity-40" : ""}`}
+                className={`pixel-frame flex items-center gap-2 p-2 ${sold ? "opacity-40" : ""}`}
                 style={{ boxShadow: `inset 0 0 0 2px ${color}44` }}
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center text-[17px]" style={{ background: `${color}18`, boxShadow: `inset 0 0 0 1px ${color}77`, color }}>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center text-[15px]" style={{ background: `${color}18`, boxShadow: `inset 0 0 0 1px ${color}77`, color }}>
                   {icon}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] font-bold text-white">{item.name}</div>
-                  <div className="line-clamp-2 text-[10px] leading-snug text-white/55">{item.desc}</div>
+                  <div className="truncate text-[12px] font-bold text-white">{item.name}</div>
+                  <div className="line-clamp-2 text-[9.5px] leading-snug text-white/55">{item.desc}</div>
                   <div className="text-[9px] text-white/35">{KIND_LABEL[item.kind]}</div>
                 </div>
                 <button
@@ -90,13 +95,9 @@ export default function ShopScreen({
           })}
         </div>
 
-        <div className="mt-4 px-1 text-[10px] leading-relaxed text-white/35">
-          · 카드 제거는 덱에서 1장을 영구 삭제한다. (가격은 제거할 때마다 오른다)
-          <br />· 유물 {Object.keys(RELICS).length}종 · 포션 {Object.keys(POTIONS).length}종이 상점·보상·이벤트에서 나온다.
-        </div>
-
-        <div className="mt-4 flex justify-center">
-          <button className="btn-pixel btn-primary px-6 py-3 text-[13px]" onClick={onLeave}>
+        {/* Netlify 배지(우하단 188×64) 위에 고정해 스크롤 위치와 무관하게 가리지 않는다 */}
+        <div className="fixed inset-x-0 bottom-[76px] z-30 flex justify-center px-4 pb-1 pt-3" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0) 0%, rgba(11,12,20,0.94) 42%)" }}>
+          <button className="btn-pixel btn-primary px-6 py-3 text-[13px] shadow-[0_0_18px_rgba(168,85,247,0.45)]" onClick={onLeave}>
             상점 나가기 →
           </button>
         </div>
