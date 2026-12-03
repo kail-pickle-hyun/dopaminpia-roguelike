@@ -14,13 +14,13 @@ export default function TitleScreen({ onStart }: { onStart: () => void }) {
         <div className="mb-2 text-[11px] tracking-[0.4em] text-neon/80">DOPAMINPIA</div>
         <h1 className="font-arcade title-glow mb-1 text-[34px] leading-[1.25] text-white sm:text-[52px]">도파민피아</h1>
         <div className="font-arcade mb-5 text-[13px] tracking-[0.32em] text-magenta sm:text-[18px]">RULEBREAKER</div>
-        <p className="mb-6 max-w-xl text-[13px] leading-relaxed text-white/70">
+        <p className="mb-10 max-w-xl text-[13px] leading-relaxed text-white/70">
           도트 덱빌딩 로그라이크 · 5층 미니 런
           <br />
           4인의 특수 기믹, 그리고 규칙을 비트는 최종 보스 <b className="text-white">Mystery</b>.
         </p>
 
-        <div className="mb-8 flex items-end justify-center gap-2 sm:gap-6">
+        <div className="mb-10 flex items-end justify-center gap-2 sm:gap-6">
           {CHARACTERS.map((c, i) => (
             <div key={c.id} className="anim-bob" style={{ animationDelay: `${i * 0.25}s` }}>
               <img
