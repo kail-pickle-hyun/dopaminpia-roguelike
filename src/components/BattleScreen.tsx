@@ -770,7 +770,7 @@ export default function BattleScreen({
           </div>
           <button
             data-ui="endbtn"
-            className="btn-pixel btn-primary shrink-0 px-2.5 py-2.5 text-[11.5px] sm:px-4 sm:text-[12.5px]"
+            className="btn-pixel btn-primary ml-auto shrink-0 px-2.5 py-2.5 text-[11.5px] sm:px-4 sm:text-[12.5px]"
             onClick={onEndTurn}
             disabled={combat.phase !== "player"}
           >
