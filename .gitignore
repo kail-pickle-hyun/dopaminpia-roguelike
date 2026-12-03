@@ -5,3 +5,4 @@ raw
 .env*
 *.log
 .DS_Store
+*.tsbuildinfo
