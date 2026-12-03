@@ -390,7 +390,7 @@ export default function BattleScreen({
 
         {/* 손패 + 턴 종료 */}
         <div className="flex items-end gap-2">
-          <div className="hand-scroll flex flex-1 items-end gap-1.5 pb-1" style={{ maxHeight: 210 }}>
+          <div className="hand-scroll flex flex-1 items-end gap-1.5 pb-2" style={{ maxHeight: 200 }}>
             {combat.hand.map((inst, idx) => {
               const def = CARDS[inst.id];
               const cost = def ? effectiveCost(combat, def) : 0;

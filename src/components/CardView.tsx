@@ -74,7 +74,7 @@ export default function CardView({
       </div>
 
       <div
-        className="my-1 h-[48px] overflow-hidden px-1 text-[10px] leading-[1.32] text-white/75"
+        className="my-1 h-[44px] overflow-hidden px-1 text-[10px] leading-[1.3] text-white/75"
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 4 }}
       >
         {def.text}
