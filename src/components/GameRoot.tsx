@@ -264,11 +264,11 @@ export default function GameRoot() {
   };
 
   /* ── 렌더 ── */
-  if (screen === "title" || !run) {
+  if (screen === "title") {
     return <TitleScreen onStart={() => setScreen("select")} />;
   }
 
-  if (screen === "select") {
+  if (screen === "select" || !run) {
     return <CharacterSelect onPick={startRun} onBack={() => setScreen("title")} />;
   }
 
