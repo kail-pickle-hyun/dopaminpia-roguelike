@@ -32,7 +32,7 @@ export default function ShopScreen({
   const discount = run.relics.some((r) => r === "loyaltycard");
 
   return (
-    <div className="anim-screen-in relative min-h-[100svh] w-full">
+    <div className="anim-fade relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.92), rgba(11,12,20,0.82))" }} />
       <div className="relative z-10 mx-auto max-w-4xl px-3 pb-[176px] pt-5 sm:px-4">

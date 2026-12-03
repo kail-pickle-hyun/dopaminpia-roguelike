@@ -45,9 +45,9 @@ export default function CodexModal({ onClose }: { onClose: () => void }) {
   const seen = (part: keyof typeof log, id: string) => log[part].includes(id);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/85 p-2 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/85 p-2 pb-[70px] sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="pixel-frame flex h-[92svh] w-full max-w-3xl flex-col overflow-hidden"
+        className="pixel-frame flex h-full max-h-[92svh] w-full max-w-3xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 헤더 */}
@@ -204,14 +204,12 @@ export default function CodexModal({ onClose }: { onClose: () => void }) {
                       {cards.map((d) => (
                         <div key={d.id} className="relative">
                           <CardView card={{ uid: d.id, id: d.id, upgraded: false }} compact />
-                          {seen("cards", d.id) ? null : (
-                            <span
-                              className="pointer-events-none absolute right-1 top-1 px-1 py-[1px] text-[8px]"
-                              style={{ background: "rgba(8,9,16,0.88)", color: "#8b8fa3", boxShadow: "inset 0 0 0 1px #2c2d45" }}
-                            >
-                              미획득
-                            </span>
-                          )}
+                          <div
+                            className="mt-[2px] text-center text-[9px] leading-none"
+                            style={{ color: seen("cards", d.id) ? "#86efac" : "#6b6f8c" }}
+                          >
+                            {seen("cards", d.id) ? "● 획득 기록" : "○ 미획득"}
+                          </div>
                         </div>
                       ))}
                     </div>
