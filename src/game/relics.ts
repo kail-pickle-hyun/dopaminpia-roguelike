@@ -30,13 +30,13 @@ export const RELICS: Record<string, RelicDef> = {
     id: "stinger",
     name: "스팅어 클로",
     owner: "editb",
-    desc: "공격 카드 3번째 타격마다 중독 +2 (25% 확률 추가 부여).",
+    desc: "공격 카드 3번째 타격마다 중독 +1 (20% 확률 추가 부여).",
   },
   medici: {
     id: "medici",
     name: "Medici 후원 계약서",
     owner: "pudding",
-    desc: "투자 성공 시 효과 2배·골드 획득. 실패해도 도파민 +2. 체력 50% 이하에서 모든 카드 피해·방어 1.5배.",
+    desc: "투자 성공 시 효과 2배·골드 획득. 실패해도 도파민 +3. 체력 50% 이하에서 모든 카드 피해·방어 1.5배.",
   },
   injector: {
     id: "injector",

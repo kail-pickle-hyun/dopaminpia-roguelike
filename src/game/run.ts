@@ -33,12 +33,17 @@ function lcg(seed: number) {
   };
 }
 
+/** 캐릭터별 시작 유물 id (characters.ts의 relic 이름과 1:1) */
 const STARTER_RELIC: Record<CharId, string> = {
   mk: "core",
   ordinary: "glove",
   editb: "stinger",
   pudding: "medici",
 };
+
+export function starterRelic(char: CharId): string {
+  return STARTER_RELIC[char];
+}
 
 export function createRun(char: CharId, seed = Date.now()): RunState {
   const c = characterById(char);

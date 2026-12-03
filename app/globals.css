@@ -190,14 +190,18 @@ body {
   cursor: pointer;
   user-select: none;
 }
-.card-playable:hover {
-  transform: translateY(-14px);
-  z-index: 30;
-  filter: brightness(1.1);
+@media (hover: hover) {
+  .card-playable:hover {
+    transform: translateY(-14px);
+    z-index: 30;
+    filter: brightness(1.1);
+  }
 }
-.card-selected {
-  transform: translateY(-18px);
-  filter: brightness(1.2);
+.card-selected,
+.card-playable.card-selected {
+  transform: translateY(-20px) scale(1.02);
+  z-index: 31;
+  filter: brightness(1.18);
 }
 .card-disabled {
   filter: grayscale(0.55) brightness(0.75);
@@ -292,8 +296,18 @@ body {
 
 .hand-scroll {
   overflow-x: auto;
-  overflow-y: visible;
-  padding-top: 22px;
+  overflow-y: hidden;
+  padding-top: 26px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.hand-scroll::-webkit-scrollbar {
+  height: 0;
+}
+.hand-scroll > .card {
+  scroll-snap-align: start;
 }
 
 .title-glow {

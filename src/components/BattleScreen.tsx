@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import CardView from "./CardView";
 import { CARDS } from "@/game/cards";
 import { CHARACTERS } from "@/game/characters";
-import { effectiveCost } from "@/game/engine";
+import { effectiveCost, POISON_SWEET_SPOT } from "@/game/engine";
 import type { CardDef, CardInstance, CombatState, Enemy } from "@/game/types";
 import { Meter } from "./ui";
 
@@ -33,11 +33,14 @@ function IntentBadge({ enemy }: { enemy: Enemy }) {
   const icon = INTENT_ICON[enemy.intent.kind] ?? "?";
   const danger = enemy.intent.kind === "attack" || enemy.intent.kind === "attack_multi";
   return (
-    <div className="intent-bubble px-2 py-1 text-center" title={enemy.intent.label}>
+    <div className="intent-bubble px-1.5 py-1 text-center" title={`${enemy.intent.label} — ${enemy.intent.desc}`}>
       <div className="text-[13px] leading-none" style={{ color: danger ? "#ff6b81" : "#9ad1ff" }}>
-        {icon} <span className="font-arcade text-[10px]">{enemy.intent.kind === "attack_multi" ? `${enemy.intent.value}×${enemy.intent.hits}` : enemy.intent.value}</span>
+        {icon}{" "}
+        <span className="font-arcade text-[10px]">
+          {enemy.intent.kind === "attack_multi" ? `${enemy.intent.value}×${enemy.intent.hits}` : enemy.intent.value}
+        </span>
       </div>
-      <div className="mt-[2px] max-w-[92px] truncate text-[9px] text-white/45">{enemy.intent.label}</div>
+      <div className="mt-[2px] max-w-[84px] truncate text-[9px] text-white/45 sm:max-w-[92px]">{enemy.intent.label}</div>
     </div>
   );
 }
@@ -118,6 +121,11 @@ export default function BattleScreen({
     return () => clearTimeout(t);
   }, [combat.fx]);
 
+  // 턴이 넘어가면 손패가 바뀌므로 선택을 해제한다(엉뚱한 카드가 선택된 채로 남지 않도록)
+  useEffect(() => {
+    setSelected(null);
+  }, [combat.turn, combat.phase]);
+
   const now = Date.now();
   const selectedDef = selected !== null ? CARDS[combat.hand[selected]?.id] : undefined;
   const targeting = selectedDef ? needsTarget(selectedDef) : false;
@@ -137,23 +145,17 @@ export default function BattleScreen({
     const inst = combat.hand[index];
     const def = inst ? CARDS[inst.id] : undefined;
     if (!def) return;
+    if (combat.phase !== "player") return;
     if (combat.player.energy < effectiveCost(combat, def)) {
       setSelected(null);
       return;
     }
-    if (selected === index && !needsTarget(def)) {
+    // 같은 카드를 한 번 더 탭하면 사용한다(대상은 현재 지정된 적, 없으면 살아있는 적).
+    if (selected === index) {
       play(index, combat.target);
       return;
     }
-    if (!needsTarget(def)) {
-      setSelected(index);
-      return;
-    }
-    const alive = combat.enemies.filter((e) => !e.dead);
-    if (alive.length === 1) {
-      play(index, combat.enemies.indexOf(alive[0]));
-      return;
-    }
+    // 첫 탭은 항상 '선택' — 무엇이 선택됐고 다음에 무엇을 할지 안내한다.
     setSelected(index);
   };
 
@@ -163,52 +165,54 @@ export default function BattleScreen({
     }
   };
 
+  const poisonStacks = combat.enemies[combat.target]?.poison ?? 0;
+
   const resource = useMemo(() => {
     switch (combat.char) {
       case "mk":
         return (
-          <div className="min-w-[150px]">
-            <Meter value={combat.core} max={100} color="#a855f7" label="코어 게이지" height={10} />
-            <div className="mt-[3px] flex items-center justify-between text-[10px]">
-              <span className="text-white/45">100에서 각성</span>
-              {combat.titan > 0 ? <span className="anim-blink text-[#e9d5ff]">타이탄 {combat.titan}턴</span> : <span className="text-white/30">—</span>}
+          <div className="min-w-0 flex-1">
+            <Meter value={combat.core} max={100} color="#a855f7" label="코어" height={9} />
+            <div className="mt-[2px] flex items-center justify-between text-[9.5px]">
+              <span className="text-white/40">100에서 각성</span>
+              {combat.titan > 0 ? <span className="anim-blink text-[#e9d5ff]">타이탄 {combat.titan}턴</span> : <span className="text-white/25">—</span>}
             </div>
           </div>
         );
       case "ordinary":
         return (
-          <div className="min-w-[150px]">
-            <div className="flex items-center justify-between text-[10px] text-white/50">
-              <span>직전 무기</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between text-[9.5px]">
+              <span className="text-white/45">직전 무기</span>
               <span className="text-white/80">{combat.lastTag ?? "없음"}</span>
             </div>
             <div className="mt-1 flex items-center gap-1">
               <span className="tag-chip">순환 {combat.cycle}</span>
-              <span className="text-[10px] text-white/40">다음 보너스 {3 - (combat.cycle % 3)}회</span>
+              <span className="text-[9.5px] text-white/40">다음 보너스 {3 - (combat.cycle % 3)}회</span>
             </div>
           </div>
         );
       case "editb":
         return (
-          <div className="min-w-[150px]">
-            <div className="flex items-center justify-between text-[10px] text-white/50">
-              <span>대상 중독</span>
-              <span style={{ color: "#c8ff3d" }}>{combat.enemies[combat.target]?.poison ?? 0} 스택</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between text-[9.5px]">
+              <span className="text-white/45">대상 중독</span>
+              <span style={{ color: "#c8ff3d" }}>{poisonStacks} 스택</span>
             </div>
-            <div className="mt-1 text-[10px] text-white/40">
-              {((combat.enemies[combat.target]?.poison ?? 0) >= 10) ? <span className="anim-blink text-toxic">달콤한 독 +20%</span> : `누적 부여 ${combat.poisonTotal}`}
+            <div className="mt-1 text-[9.5px] text-white/40">
+              {poisonStacks >= POISON_SWEET_SPOT ? <span className="anim-blink text-toxic">달콤한 독 +20%</span> : `누적 부여 ${combat.poisonTotal}`}
             </div>
           </div>
         );
       case "pudding":
         return (
-          <div className="min-w-[150px]">
-            <div className="flex items-center justify-between text-[10px] text-white/50">
-              <span>도파민</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between text-[9.5px]">
+              <span className="text-white/45">도파민</span>
               <span className="text-[#ff7ab8]">{combat.dopamine} 스택</span>
             </div>
-            <div className="mt-1 text-[10px] text-white/40">
-              투자 성공률 {Math.min(95, 25 + combat.investBonus)}%
+            <div className="mt-1 text-[9.5px] text-white/40">
+              투자 {Math.min(95, 45 + combat.investBonus)}%
               {combat.player.hp <= combat.player.maxHp / 2 ? <span className="ml-1 anim-blink text-[#ff7ab8]">폭주 1.5×</span> : null}
             </div>
           </div>
@@ -216,53 +220,65 @@ export default function BattleScreen({
       default:
         return null;
     }
-  }, [combat]);
+  }, [combat, poisonStacks]);
 
   const rule = combat.rules[0];
+  const latestLog = combat.log.length > 0 ? combat.log[combat.log.length - 1] : null;
+  const selectedName = selectedDef ? selectedDef.name + (combat.hand[selected!]?.upgraded ? "+" : "") : "";
 
   return (
-    <div className="relative h-[100svh] w-full overflow-hidden">
+    <div className="relative h-[100svh] w-full select-none overflow-hidden">
       {/* 배경 */}
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)", filter: "brightness(0.6)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.7) 0%, rgba(11,12,20,0.2) 35%, rgba(11,12,20,0.92) 100%)" }} />
 
       {flash ? <div className="anim-flash pointer-events-none absolute inset-0 z-40 bg-white" /> : null}
 
-      <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-2 sm:px-4">
+      <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-1 sm:px-4">
         {/* 상단 바 */}
-        <div className="flex items-center justify-between gap-2 py-2">
-          <div className="text-[11px] text-white/55">{floorLabel}</div>
+        <div data-ui="topbar" className="flex shrink-0 items-center justify-between gap-2 py-1.5">
+          <div className="min-w-0 truncate text-[11px] text-white/55">{floorLabel}</div>
           <div className="flex items-center gap-1">
             <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={() => setShowLog((v) => !v)}>
               로그
             </button>
-            <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={onMute}>
+            <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={onMute} aria-label="소리 전환">
               {muted ? "🔇" : "🔊"}
             </button>
           </div>
         </div>
 
-        {/* 규칙 배너 */}
+        {/* 규칙 배너 — 모바일에서도 이름과 설명이 함께 보인다 */}
         {rule ? (
-          <div className="pixel-frame-neon mb-1 flex items-center gap-2 px-3 py-1" style={{ boxShadow: "inset 0 0 0 2px rgba(224,53,79,0.7)" }}>
-            <span className="anim-blink text-[12px] text-blood">✥</span>
-            <span className="text-[10px] uppercase tracking-widest text-blood/80">Rule Maker</span>
-            <span className="text-[12px] font-bold text-white">{rule.label}</span>
-            <span className="hidden text-[10px] text-white/50 sm:inline">— {rule.desc}</span>
+          <div
+            data-ui="banner"
+            className="mb-1 shrink-0 px-2.5 py-1.5"
+            style={{
+              background: "linear-gradient(180deg, #2b0f1c 0%, #150912 100%)",
+              boxShadow: "inset 0 0 0 2px rgba(224,53,79,0.55)",
+              borderLeft: "3px solid #e0354f",
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="anim-blink text-[11px] leading-none text-blood">✥</span>
+              <span className="text-[8.5px] uppercase tracking-[0.18em] text-blood/80 sm:text-[10px]">Rule Maker</span>
+              <span className="text-[11.5px] font-bold leading-tight text-white sm:text-[12px]">{rule.label}</span>
+            </div>
+            <div className="mt-[3px] pl-[17px] text-[10px] leading-snug text-white/55 sm:text-[10.5px]">{rule.desc}</div>
           </div>
         ) : null}
 
         {/* 전장 */}
-        <div className="relative min-h-0 flex-1" style={{ minHeight: 200 }}>
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 pb-2">
+        <div data-ui="field" className="relative min-h-0 flex-1">
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-1.5 pb-1">
             {/* 플레이어 */}
-            <div className="relative flex flex-col items-center">
+            <div className="relative flex min-w-0 flex-col items-center">
               <div className="mb-1 text-center">
-                <div className="text-[11px] font-bold" style={{ color: char.accent }}>
+                <div className="truncate text-[11px] font-bold" style={{ color: char.accent }}>
                   {char.name}
                   {combat.titan > 0 ? " · 타이탄" : ""}
                 </div>
-                <div className="mx-auto w-[110px]">
+                <div className="mx-auto w-[104px] sm:w-[118px]">
                   <Meter value={combat.player.hp} max={combat.player.maxHp} color="#e0354f" label="HP" height={8} />
                   {combat.player.block > 0 ? <div className="mt-[2px] text-[10px] text-[#7dd3fc]">🛡 {combat.player.block}</div> : null}
                 </div>
@@ -275,7 +291,7 @@ export default function BattleScreen({
                 <img
                   src={sprite}
                   alt={char.name}
-                  className="pixel h-[126px] w-auto object-contain sm:h-[178px]"
+                  className="pixel h-[158px] w-auto object-contain sm:h-[190px]"
                   style={{ filter: `drop-shadow(0 0 14px ${combat.titan > 0 ? "#a855f7" : char.accent}66)` }}
                 />
                 {floats
@@ -289,21 +305,21 @@ export default function BattleScreen({
             </div>
 
             {/* 적 */}
-            <div className="flex items-end justify-end gap-2 sm:gap-5">
+            <div className="flex min-w-0 items-end justify-end gap-1.5 sm:gap-5">
               {combat.enemies.map((enemy, idx) => {
                 const isTarget = combat.target === idx && !enemy.dead;
                 return (
-                  <div key={enemy.key} className="flex flex-col items-center">
+                  <div key={enemy.key} className="flex min-w-0 flex-col items-center">
                     {!enemy.dead ? <IntentBadge enemy={enemy} /> : <div className="h-[34px]" />}
                     <button
-                      className={`relative mt-1 bg-transparent ${combat.enemies.length > 1 ? "cursor-pointer" : "cursor-default"}`}
+                      className={`relative mt-1 bg-transparent ${targeting && !enemy.dead ? "cursor-pointer" : ""}`}
                       onClick={() => clickEnemy(idx)}
                       aria-label={`${enemy.name} 선택`}
                     >
                       <img
                         src={enemy.sprite}
                         alt={enemy.name}
-                        className={`pixel w-auto object-contain transition-opacity ${enemy.boss ? "h-[130px] sm:h-[215px]" : "h-[104px] sm:h-[160px]"} ${enemy.dead ? "opacity-25 grayscale" : ""} ${
+                        className={`pixel w-auto object-contain transition-opacity ${enemy.boss ? "h-[182px] sm:h-[215px]" : "h-[136px] sm:h-[160px]"} ${enemy.dead ? "opacity-25 grayscale" : ""} ${
                           hitEnemies[enemy.key] && now - hitEnemies[enemy.key] < 320 ? "anim-hit" : ""
                         } ${targeting && !enemy.dead ? "anim-pulse" : ""}`}
                         style={{
@@ -322,12 +338,15 @@ export default function BattleScreen({
                             {f.text}
                           </div>
                         ))}
+                      {targeting && !enemy.dead ? (
+                        <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 0 2px rgba(240,180,41,0.75)" }} />
+                      ) : null}
                       {isTarget && combat.enemies.length > 1 ? <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] text-amber-300">▼</div> : null}
                     </button>
-                    <div className="mt-1 w-[86px] text-center sm:w-[110px]">
+                    <div className="mt-1 w-[78px] text-center sm:w-[110px]">
                       <div className="truncate text-[10px] text-white/70">{enemy.name}</div>
                       <Meter value={enemy.hp} max={enemy.maxHp} color={enemy.boss ? "#e0354f" : "#f0b429"} height={7} />
-                      <div className="flex justify-center gap-1 text-[9px] text-white/50">
+                      <div className="flex min-h-[12px] justify-center gap-1 text-[9px] text-white/50">
                         {enemy.block > 0 ? <span className="text-[#7dd3fc]">🛡{enemy.block}</span> : null}
                         {enemy.poison > 0 ? <span className="text-toxic">☠{enemy.poison}</span> : null}
                         {enemy.weak > 0 ? <span className="text-white/40">약{enemy.weak}</span> : null}
@@ -339,14 +358,22 @@ export default function BattleScreen({
             </div>
           </div>
 
-          {targeting ? (
-            <div className="absolute left-1/2 top-2 -translate-x-1/2 px-3 py-1 text-[11px] text-amber-200" style={{ background: "rgba(11,12,20,0.85)", boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.6)" }}>
-              대상 선택 — 적을 클릭
+          {latestLog ? (
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
+              <div
+                className="max-w-[94%] truncate px-2 py-[2px] text-[10px] leading-tight"
+                style={{
+                  background: "rgba(11,12,20,0.6)",
+                  color: latestLog.tone === "good" ? "#86efac" : latestLog.tone === "bad" ? "#ff8fa3" : "#9aa0b8",
+                }}
+              >
+                {latestLog.text}
+              </div>
             </div>
           ) : null}
 
           {showLog ? (
-            <div className="absolute right-0 top-10 z-30 max-h-[220px] w-full max-w-[320px] overflow-y-auto p-2" style={{ background: "rgba(8,9,16,0.95)", boxShadow: "inset 0 0 0 2px #2c2d45" }}>
+            <div className="absolute right-0 top-9 z-30 max-h-[220px] w-full max-w-[320px] overflow-y-auto p-2" style={{ background: "rgba(8,9,16,0.95)", boxShadow: "inset 0 0 0 2px #2c2d45" }}>
               {[...combat.log].reverse().map((l) => (
                 <div key={l.id} className="log-line" style={{ color: l.tone === "good" ? "#86efac" : l.tone === "bad" ? "#ff8fa3" : "#b9bccd" }}>
                   {l.text}
@@ -356,41 +383,58 @@ export default function BattleScreen({
           ) : null}
         </div>
 
-        {/* 상태/자원 */}
-        <div className="pixel-frame mb-2 flex flex-wrap items-center gap-3 px-3 py-2">
-          <div className="flex items-center gap-2">
-            <div
-              className="font-arcade flex h-11 w-11 items-center justify-center text-[15px]"
-              style={{ background: "radial-gradient(circle at 40% 30%, #c084fc, #4c1d95)", boxShadow: "inset 0 0 0 2px #e9d5ff, 0 0 14px rgba(168,85,247,0.6)" }}
-            >
-              {combat.player.energy}
-            </div>
-            <div className="text-[10px] leading-tight text-white/45">
-              에너지
-              <br />
-              <span className="font-arcade text-[8px]">T{combat.turn}</span>
-            </div>
+        {/* 상태/자원 — 모바일에서도 한 줄로 유지 */}
+        <div data-ui="status" className="pixel-frame mb-1 flex shrink-0 items-center gap-2 px-2 py-1.5">
+          <div
+            className="font-arcade flex h-9 w-9 shrink-0 items-center justify-center text-[14px] sm:h-10 sm:w-10"
+            style={{ background: "radial-gradient(circle at 40% 30%, #c084fc, #4c1d95)", boxShadow: "inset 0 0 0 2px #e9d5ff, 0 0 12px rgba(168,85,247,0.55)" }}
+          >
+            {combat.player.energy}
           </div>
-          <div className="h-8 w-[1px] bg-white/10" />
+          <div className="shrink-0 text-[9px] leading-tight text-white/40">
+            에너지
+            <br />
+            <span className="font-arcade text-[8px]">T{combat.turn}</span>
+          </div>
+          <div className="h-7 w-px shrink-0 bg-white/10" />
           {resource}
-          <div className="ml-auto flex items-center gap-1">
-            <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={() => onOpenDeck(combat.drawPile, "드로우 더미")}>
+          <div className="flex shrink-0 items-center gap-1">
+            <button className="btn-pixel btn-ghost px-1.5 py-[3px] text-[9px] sm:text-[10px]" onClick={() => onOpenDeck(combat.drawPile, "드로우 더미")} aria-label="드로우 더미">
               드로우 {combat.drawPile.length}
             </button>
-            <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={() => onOpenDeck(combat.discardPile, "버린 더미")}>
+            <button className="btn-pixel btn-ghost px-1.5 py-[3px] text-[9px] sm:text-[10px]" onClick={() => onOpenDeck(combat.discardPile, "버린 더미")} aria-label="버린 더미">
               버림 {combat.discardPile.length}
             </button>
             {combat.exhaustPile.length > 0 ? (
-              <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={() => onOpenDeck(combat.exhaustPile, "소모된 카드")}>
+              <button className="btn-pixel btn-ghost px-1.5 py-[3px] text-[9px] sm:text-[10px]" onClick={() => onOpenDeck(combat.exhaustPile, "소모된 카드")} aria-label="소모된 카드">
                 소모 {combat.exhaustPile.length}
               </button>
             ) : null}
           </div>
         </div>
 
+        {/* 선택 안내 — 카드 바로 위에서 다음 동작을 알려준다 */}
+        {selected !== null && selectedDef ? (
+          <div
+            data-ui="hint" className="mb-1 flex shrink-0 items-center gap-1.5 px-2 py-1 text-[11px] leading-none"
+            style={{
+              background: targeting ? "rgba(240,180,41,0.16)" : "rgba(168,85,247,0.16)",
+              boxShadow: `inset 0 0 0 1px ${targeting ? "rgba(240,180,41,0.65)" : "rgba(168,85,247,0.65)"}`,
+            }}
+          >
+            <span className="font-arcade text-[8px]" style={{ color: targeting ? "#f0b429" : "#c084fc" }}>
+              {targeting ? "TARGET" : "SELECT"}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-white/85">{selectedName}</span>
+            <span className={targeting ? "anim-blink text-amber-200" : "anim-blink text-[#e9d5ff]"}>
+              {targeting ? "적을 탭해서 사용" : "한 번 더 탭하면 사용"}
+            </span>
+          </div>
+        ) : null}
+
         {/* 손패 + 턴 종료 */}
-        <div className="flex items-end gap-2">
-          <div className="hand-scroll flex flex-1 items-end gap-1.5 pb-2" style={{ maxHeight: 200 }}>
+        <div className="flex shrink-0 items-end gap-1.5">
+          <div data-ui="hand" className="hand-scroll flex min-w-0 flex-1 items-end gap-1.5 pb-1">
             {combat.hand.map((inst, idx) => {
               const def = CARDS[inst.id];
               const cost = def ? effectiveCost(combat, def) : 0;
@@ -409,11 +453,13 @@ export default function BattleScreen({
             {combat.hand.length === 0 ? <div className="py-8 text-[11px] text-white/25">손패가 비었다 — 턴 종료</div> : null}
           </div>
 
-          <div className="flex flex-col items-center gap-1 pb-2">
-            <button className="btn-pixel btn-primary px-4 py-3 text-[12px]" onClick={onEndTurn} disabled={combat.phase !== "player"}>
+          <div className="flex shrink-0 flex-col items-center gap-1 pb-1">
+            <button data-ui="endbtn" className="btn-pixel btn-primary px-3 py-3 text-[12px] sm:px-4" onClick={onEndTurn} disabled={combat.phase !== "player"}>
               턴 종료
             </button>
-            <div className="text-center text-[9px] text-white/35">{targeting ? "적 클릭" : "카드 2번 클릭 = 사용"}</div>
+            <div className="text-center text-[9px] leading-tight text-white/35">
+              {targeting ? "적 탭" : selected !== null ? "한 번 더 탭" : "카드 2번 탭"}
+            </div>
           </div>
         </div>
       </div>

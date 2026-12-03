@@ -80,12 +80,12 @@ export default function EventScreen({
           {ev.options.map((opt) => (
             <button
               key={opt.action}
-              className="btn-pixel justify-between px-4 py-3 text-left"
+              className="btn-pixel flex-col items-start gap-[2px] px-3 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3"
               style={{ boxShadow: `inset 0 0 0 2px ${ev.color}55` }}
               onClick={() => onOption(opt.action)}
             >
-              <span className="text-[13px] font-bold text-white">{opt.label}</span>
-              <span className="text-[11px] text-white/50">{opt.desc}</span>
+              <span className="text-[12.5px] font-bold text-white sm:text-[13px]">{opt.label}</span>
+              <span className="text-[10.5px] text-white/50 sm:text-[11px]">{opt.desc}</span>
             </button>
           ))}
         </div>

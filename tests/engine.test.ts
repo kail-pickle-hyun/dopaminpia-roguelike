@@ -59,23 +59,23 @@ describe("MK · 코어 각성", () => {
     assert.equal(s.core, 25 + 3 * CORE_PER_ENERGY);
   });
 
-  it("코어 100에서 타이탄으로 2턴 각성하고 공격 +4 (암블레이드 8+4)", () => {
+  it("코어 100에서 타이탄으로 3턴 각성하고 공격 +4 (암블레이드 9+4)", () => {
     let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 999);
     s.core = 70;
     s = endTurn(s);
-    assert.equal(s.titan, 2);
+    assert.equal(s.titan, 3);
     assert.equal(s.core, 0);
     s.enemies[0].block = 0;
     const before = s.enemies[0].hp;
     s = playCard(s, handIndex(s, "mk_blade"), 0);
-    assert.equal(before - s.enemies[0].hp, 12);
+    assert.equal(before - s.enemies[0].hp, 13);
   });
 
   it("타이탄 중 피격 시 피해 반사", () => {
     let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 999);
     s.core = 100;
     s = endTurn(s);
-    assert.equal(s.titan, 2);
+    assert.equal(s.titan, 3);
     const before = s.enemies[0].hp;
     s = endTurn(s);
     assert.ok(s.enemies[0].hp < before);
@@ -117,24 +117,24 @@ describe("평범한 인간 · 무기 순환", () => {
 });
 
 describe("에딧비 · 중독", () => {
-  it("적 턴 시작에 중독 피해(방어 무시) 후 1 감소", () => {
+  it("적 턴 시작에 중독 피해(방어 무시) 후 2 감소", () => {
     let s = combat("editb", ["eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch"], ["doll"], 77);
-    s.enemies[0].poison = 9;
+    s.enemies[0].poison = 5;
     s.enemies[0].block = 50;
     const before = s.enemies[0].hp;
     s = endTurn(s);
-    assert.equal(before - s.enemies[0].hp, 9);
-    assert.equal(s.enemies[0].poison, 8);
+    assert.equal(before - s.enemies[0].hp, 5);
+    assert.equal(s.enemies[0].poison, 3);
     assert.ok(s.enemies[0].block > 0);
   });
 
-  it("10스택 이상이면 달콤한 독으로 20% 추가 피해", () => {
+  it("8스택 이상이면 달콤한 독으로 20% 추가 피해", () => {
     let s = combat("editb", ["eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch"], ["doll"], 77);
     s.enemies[0].hp = 100;
     s.enemies[0].poison = 10;
     s = endTurn(s);
     assert.equal(100 - s.enemies[0].hp, 12);
-    assert.equal(s.enemies[0].poison, 9);
+    assert.equal(s.enemies[0].poison, 8);
   });
 
   it("스팅어 클로: 3번째 공격 카드마다 중독 +2", () => {
@@ -144,7 +144,7 @@ describe("에딧비 · 중독", () => {
     s = playCard(s, handIndex(s, "eb_scratch"), 0);
     s = playCard(s, handIndex(s, "eb_scratch"), 0);
     s = playCard(s, handIndex(s, "eb_scratch"), 0);
-    assert.ok(s.enemies[0].poison >= p0 + 3 + 2);
+    assert.ok(s.enemies[0].poison >= p0 + 3 + 1);
   });
 
   it("페럴 피날레는 대상 중독 × 3 피해", () => {
@@ -177,7 +177,7 @@ describe("푸딩 · 투자", () => {
         assert.ok(s.goldEarned >= 5);
       } else {
         fail += 1;
-        assert.equal(s.dopamine, 2);
+        assert.equal(s.dopamine, 3);
       }
     }
     assert.ok(success > 0);

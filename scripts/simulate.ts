@@ -8,6 +8,8 @@ import { createRun, floorInfo, rollRewards, rollShop } from "../src/game/run";
 import { createCombat, effectiveCost, endTurn, makeInst, playCard, rnd } from "../src/game/engine";
 import type { CardInstance, CharId, CombatState, RunState } from "../src/game/types";
 
+const RUNS = Number(process.env.RUNS ?? 40);
+
 const CHARS: CharId[] = ["mk", "ordinary", "editb", "pudding"];
 
 function incoming(s: CombatState): number {
@@ -90,7 +92,7 @@ function simulate(char: CharId, seed: number) {
 }
 
 const results = CHARS.map((char) => {
-  const runs = Array.from({ length: 40 }, (_, i) => simulate(char, 1000 + i * 13));
+  const runs = Array.from({ length: RUNS }, (_, i) => simulate(char, 1000 + i * 13));
   const clears = runs.filter((r) => r.cleared).length;
   const byFloor = new Map<number, number>();
   for (const r of runs) byFloor.set(r.floor, (byFloor.get(r.floor) ?? 0) + 1);

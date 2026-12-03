@@ -25,20 +25,20 @@ export default function ShopScreen({
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.92), rgba(11,12,20,0.8))" }} />
       <div className="relative z-10 mx-auto max-w-4xl px-4 py-6">
-        <div className="mb-4 flex items-end gap-3">
-          <img src="/sprites/march_rabbit.png" alt="3월토끼" className="pixel h-[120px] w-auto object-contain" style={{ filter: "drop-shadow(0 0 14px rgba(240,180,41,0.45))" }} />
-          <div className="flex-1">
-            <div className="text-[10px] tracking-[0.3em] text-amber-300/80">MARCH RABBIT&apos;S SHOP</div>
-            <h2 className="text-[22px] font-bold text-white">3월토끼의 상점</h2>
-            <p className="text-[11px] text-white/55">&quot;골드만 있으면 뭐든 팔지. 계약서는 안 되고.&quot;</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-1 text-[12px]" style={{ background: "rgba(240,180,41,0.12)", boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.5)", color: "#f0b429" }}>
-              ◈ {run.gold} G
-            </span>
-            <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={onMute}>
-              {muted ? "🔇" : "🔊"}
-            </button>
+        <div className="mb-4 flex items-end gap-2.5">
+          <img src="/sprites/march_rabbit.png" alt="3월토끼" className="pixel h-[92px] w-auto shrink-0 object-contain sm:h-[120px]" style={{ filter: "drop-shadow(0 0 14px rgba(240,180,41,0.45))" }} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[9px] tracking-[0.22em] text-amber-300/80 sm:text-[10px] sm:tracking-[0.3em]">MARCH RABBIT&apos;S SHOP</div>
+            <h2 className="text-[19px] font-bold leading-tight text-white sm:text-[22px]">3월토끼의 상점</h2>
+            <p className="hidden text-[11px] text-white/55 sm:block">&quot;골드만 있으면 뭐든 팔지. 계약서는 안 되고.&quot;</p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="px-2 py-[2px] text-[11px] sm:text-[12px]" style={{ background: "rgba(240,180,41,0.12)", boxShadow: "inset 0 0 0 1px rgba(240,180,41,0.5)", color: "#f0b429" }}>
+                ◈ {run.gold} G
+              </span>
+              <button className="btn-pixel btn-ghost px-2 py-[3px] text-[10px]" onClick={onMute} aria-label="소리 전환">
+                {muted ? "🔇" : "🔊"}
+              </button>
+            </div>
           </div>
         </div>
 

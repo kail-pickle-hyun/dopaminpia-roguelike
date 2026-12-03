@@ -14,9 +14,9 @@ export const CARDS: Record<string, CardDef> = {
     type: "attack",
     rarity: "basic",
     tag: "대검",
-    text: "피해 8. 코어 +5.",
+    text: "피해 9. 코어 +5.",
     effects: [
-      { kind: "damage", amount: 8 },
+      { kind: "damage", amount: 9 },
       { kind: "core", amount: 5 },
     ],
   },
@@ -285,9 +285,9 @@ export const CARDS: Record<string, CardDef> = {
     cost: 1,
     type: "skill",
     rarity: "basic",
-    text: "방어도 8. 이번 턴 피격 시 공격자에게 중독 2.",
+    text: "방어도 6. 이번 턴 피격 시 공격자에게 중독 2.",
     effects: [
-      { kind: "block", amount: 8 },
+      { kind: "block", amount: 6 },
       { kind: "thorns", amount: 2 },
     ],
   },
@@ -370,7 +370,7 @@ export const CARDS: Record<string, CardDef> = {
     cost: 1,
     type: "attack",
     rarity: "basic",
-    text: "투자 판정(기본 25%). 성공: 피해 12·골드 5. 실패: 도파민 +2.",
+    text: "투자 판정(기본 45%). 성공: 피해 12·골드 5. 실패: 도파민 +3.",
     effects: [{ kind: "invest", amount: 12 }],
   },
   pd_scan: {
@@ -407,7 +407,7 @@ export const CARDS: Record<string, CardDef> = {
     cost: 2,
     type: "attack",
     rarity: "basic",
-    text: "도파민을 전부 소모해 모든 적에게 도파민 × 4 피해.",
+    text: "도파민을 전부 소모해 모든 적에게 도파민 × 5 피해.",
     effects: [{ kind: "damage", amount: 0, all: true }],
   },
   pd_detox: {

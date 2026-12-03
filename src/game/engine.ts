@@ -20,7 +20,8 @@ export const TITAN_FLAT = 4;
 export const TITAN_REFLECT = 6;
 export const CORE_ON_ATTACK = 6;
 export const CORE_PER_ENERGY = 18;
-export const POISON_SWEET_SPOT = 10;
+export const POISON_SWEET_SPOT = 8;
+export const POISON_DECAY = 2;
 
 /* ───────────────────────── 유틸 ───────────────────────── */
 
@@ -362,11 +363,11 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
     }
     if (s.char === "editb") {
       const third = s.attackerHits % 3 === 0;
-      const lucky = rnd(s) < 0.25;
+      const lucky = rnd(s) < 0.2;
       if (third || lucky) {
         const target = vulnerableEnemy(s);
         if (target) {
-          const gain = 2;
+          const gain = 1;
           target.poison += gain;
           s.poisonTotal += gain;
           fx(s, "poison", "enemy", gain, target.key);
@@ -386,7 +387,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
           base = (t?.poison ?? 0) * 3 + dmgFlat;
         }
         if (inst.id === "pd_burst") {
-          base = s.dopamine * 4;
+          base = s.dopamine * 5;
         }
         const per = Math.max(0, Math.round(base * damageMultiplier(s)));
         if (e.all) {
@@ -404,7 +405,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
           }
         }
         if (inst.id === "pd_burst") {
-          log(s, `도파민 폭발! ${s.dopamine} × 4 = ${per}`, "good");
+          log(s, `도파민 폭발! ${s.dopamine} × 5 = ${per}`, "good");
           s.dopamine = 0;
         }
         if (inst.id === "mk_redscreen" && s.core >= 30) {
@@ -525,7 +526,7 @@ function resolveCard(s: CombatState, def: CardDef, inst: CardInstance) {
 }
 
 function resolveInvest(s: CombatState, cardId: string, amount: number) {
-  const base = 0.25;
+  const base = 0.45;
   const chance = Math.min(0.95, base + s.investBonus / 100);
   const roll = rnd(s);
   const success = roll < chance;
@@ -543,13 +544,13 @@ function resolveInvest(s: CombatState, cardId: string, amount: number) {
     fx(s, "invest_ok", "player", dmg);
     log(s, `투자 성공! (${Math.round(chance * 100)}%) 피해 ${dmg}`, "good");
   } else {
-    s.dopamine += cardId === "pd_allin" ? 3 : 2;
+    s.dopamine += cardId === "pd_allin" ? 4 : 3;
     if (cardId === "pd_allin") {
       s.player.hp = Math.max(0, s.player.hp - 6);
       fx(s, "enemy_hit", "player", 6);
     }
     fx(s, "invest_fail", "player");
-    log(s, `투자 실패... 도파민 +${cardId === "pd_allin" ? 3 : 2}`, "bad");
+    log(s, `투자 실패... 도파민 +${cardId === "pd_allin" ? 4 : 3}`, "bad");
   }
 }
 
@@ -575,9 +576,9 @@ export function endTurn(state: CombatState): CombatState {
 
   if (s.char === "mk" && s.core >= 100 && s.titan === 0) {
     s.core = 0;
-    s.titan = 2;
+    s.titan = 3;
     fx(s, "transform", "player");
-    log(s, "코어 100 — 타이탄 TV맨 각성! (2턴)", "good");
+    log(s, "코어 100 — 타이탄 TV맨 각성! (3턴)", "good");
   }
 
   s.discardPile.push(...s.hand);
@@ -591,9 +592,9 @@ export function endTurn(state: CombatState): CombatState {
       let dmg = e.poison;
       if (e.poison >= POISON_SWEET_SPOT) dmg = Math.ceil(dmg * 1.2);
       e.hp = Math.max(0, e.hp - dmg);
-      e.poison -= 1;
+      e.poison = Math.max(0, e.poison - POISON_DECAY);
       fx(s, "poison", "enemy", dmg, e.key);
-      log(s, `${e.name} 중독 피해 ${dmg} (달콤한 독${e.poison + 1 >= POISON_SWEET_SPOT ? " 발동" : ""})`, "good");
+      log(s, `${e.name} 중독 피해 ${dmg} (달콤한 독${e.poison + POISON_DECAY >= POISON_SWEET_SPOT ? " 발동" : ""})`, "good");
       if (e.hp <= 0) {
         e.dead = true;
         log(s, `${e.name} 중독사`, "good");

@@ -43,30 +43,31 @@ export default function CardView({
         if (e.key === "Enter" || e.key === " ") onClick?.();
       }}
       className={[
-        "card",
+        "card flex flex-col",
         playable ? "card-playable" : "card-disabled",
         selected ? "card-selected" : "",
         dimmed ? "opacity-60" : "",
       ].join(" ")}
       style={{
         boxShadow: selected
-          ? `inset 0 0 0 2px ${accent}, 0 0 18px ${accent}aa`
+          ? `inset 0 0 0 2px ${accent}, 0 0 20px ${accent}bb`
           : `inset 0 0 0 2px ${rarity}55, inset 0 -4px 0 rgba(0,0,0,0.35)`,
         width: compact ? 108 : undefined,
+        height: compact ? 140 : 150,
       }}
     >
-      <div className="flex items-start justify-between gap-1">
+      <div className="flex items-start gap-1">
         <div
           className="font-arcade flex h-6 w-6 shrink-0 items-center justify-center text-[11px]"
           style={{ background: `${accent}22`, boxShadow: `inset 0 0 0 2px ${accent}88`, color: accent }}
         >
           {cost}
         </div>
-        <div className="flex-1 text-right">
-          <div className="text-[12px] font-bold leading-tight" style={{ color: "#f1eefb" }}>
+        <div className="min-w-0 flex-1 text-right">
+          <div className="line-clamp-2 min-h-[25px] text-[11.5px] font-bold leading-[1.1]" style={{ color: "#f1eefb" }}>
             {name}
           </div>
-          <div className="text-[9px] uppercase tracking-wider" style={{ color: rarity }}>
+          <div className="truncate text-[9px] uppercase tracking-wider" style={{ color: rarity }}>
             {TYPE_LABEL[def.type] ?? def.type}
             {def.exhaust ? " · 소모" : ""}
           </div>
@@ -74,7 +75,7 @@ export default function CardView({
       </div>
 
       <div
-        className="my-1 h-[44px] overflow-hidden px-1 text-[10px] leading-[1.3] text-white/75"
+        className="my-1 min-h-0 flex-1 overflow-hidden px-0.5 text-[10.5px] leading-[1.35] text-white/75"
         style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 4 }}
       >
         {def.text}
