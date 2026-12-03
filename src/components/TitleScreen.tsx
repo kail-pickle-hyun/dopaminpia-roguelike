@@ -1,0 +1,47 @@
+"use client";
+
+import { CHARACTERS } from "@/game/characters";
+
+export default function TitleScreen({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="relative min-h-[100svh] w-full overflow-hidden scanlines">
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url(/sprites/battle_bg.jpg)", filter: "brightness(0.55) saturate(1.1)" }}
+      />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.85) 0%, rgba(11,12,20,0.35) 45%, rgba(11,12,20,0.95) 100%)" }} />
+      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-5xl flex-col items-center justify-center px-5 py-10 text-center">
+        <div className="mb-2 text-[11px] tracking-[0.4em] text-neon/80">DOPAMINPIA</div>
+        <h1 className="font-arcade title-glow mb-1 text-[34px] leading-[1.25] text-white sm:text-[52px]">도파민피아</h1>
+        <div className="font-arcade mb-5 text-[13px] tracking-[0.32em] text-magenta sm:text-[18px]">RULEBREAKER</div>
+        <p className="mb-6 max-w-xl text-[13px] leading-relaxed text-white/70">
+          도트 덱빌딩 로그라이크 · 5층 미니 런
+          <br />
+          4인의 특수 기믹, 그리고 규칙을 비트는 최종 보스 <b className="text-white">Mystery</b>.
+        </p>
+
+        <div className="mb-8 flex items-end justify-center gap-2 sm:gap-6">
+          {CHARACTERS.map((c, i) => (
+            <div key={c.id} className="anim-bob" style={{ animationDelay: `${i * 0.25}s` }}>
+              <img
+                src={c.sprite}
+                alt={c.name}
+                className="pixel h-[92px] w-auto object-contain drop-shadow-[0_0_12px_rgba(168,85,247,0.35)] sm:h-[150px]"
+                style={{ filter: `drop-shadow(0 0 10px ${c.accent}55)` }}
+              />
+            </div>
+          ))}
+        </div>
+
+        <button className="btn-pixel btn-primary anim-pulse px-8 py-4 text-[15px]" onClick={onStart}>
+          ▶ 게임 시작
+        </button>
+        <div className="mt-6 text-[10px] leading-relaxed text-white/35">
+          1차 프로토타입 · 키보드 없이 마우스/터치로 플레이
+          <br />
+          팬메이드 자캐 시트 기반 비공식 프로토타입
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,7 @@
+node_modules
+.next
+out
+raw
+.env*
+*.log
+.DS_Store
