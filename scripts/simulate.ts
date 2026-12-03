@@ -84,6 +84,7 @@ function usePotionsIfNeeded(s: CombatState): CombatState {
   let cur = s;
   const inc = incoming(cur);
   for (let i = 0; i < cur.potions.length; i += 1) {
+    if (cur.phase !== "player") break;
     const id = cur.potions[i];
     const def = POTIONS[id];
     if (!def) continue;

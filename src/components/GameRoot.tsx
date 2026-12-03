@@ -12,7 +12,10 @@ import RestScreen from "./RestScreen";
 import BossRelicScreen from "./BossRelicScreen";
 import ResultScreen from "./ResultScreen";
 import DeckModal from "./DeckModal";
-import { actMapOf } from "@/game/map";
+import CodexModal from "./CodexModal";
+import { ACT_META, actMapOf } from "@/game/map";
+import { ENEMIES } from "@/game/enemies";
+import { markCodex } from "@/game/codex";
 import { NORMAL_RELICS } from "@/game/relics";
 import {
   addRelic,
@@ -21,6 +24,7 @@ import {
   battleGold,
   createRun,
   currentActName,
+  goldMultiplier,
   healRun,
   nextAct,
   potionSlotsFor,
@@ -63,8 +67,25 @@ export default function GameRoot() {
   const [modal, setModal] = useState<ModalState | null>(null);
   const [muted, setMutedState] = useState(false);
   const [victory, setVictory] = useState(false);
+  const [codex, setCodex] = useState(false);
+  const [banner, setBanner] = useState<{ id: number; title: string; sub: string; color: string; kicker: string } | null>(null);
 
   const resolvedRef = useRef(false);
+  const bannerTimer = useRef<number | null>(null);
+
+  const showBanner = useCallback((b: { title: string; sub: string; color: string; kicker: string }) => {
+    setBanner({ ...b, id: Date.now() });
+    if (bannerTimer.current) window.clearTimeout(bannerTimer.current);
+    bannerTimer.current = window.setTimeout(() => setBanner(null), 2100);
+  }, []);
+
+  // 도감 획득 기록 (보유 유물·포션·덱) — 런이 바뀔 때마다 갱신
+  useEffect(() => {
+    if (!run) return;
+    markCodex("relics", run.relics);
+    markCodex("potions", run.potions);
+    markCodex("cards", run.deck.map((c) => c.id));
+  }, [run]);
 
   useEffect(() => {
     initAudio();
@@ -110,6 +131,23 @@ export default function GameRoot() {
     }
     if (!n.enemies) return;
     resolvedRef.current = false;
+    markCodex("enemies", n.enemies);
+    if (n.kind === "boss") {
+      const boss = ENEMIES[n.enemies[0]];
+      showBanner({
+        kicker: `ACT ${run.act} BOSS`,
+        title: boss?.name ?? "BOSS",
+        sub: boss?.title ?? "막 보스 등장",
+        color: "#ff6b81",
+      });
+    } else if (n.kind === "elite") {
+      showBanner({
+        kicker: "ELITE ENCOUNTER",
+        title: ENEMIES[n.enemies[0]]?.name ?? "엘리트",
+        sub: n.subtitle,
+        color: "#f0b429",
+      });
+    }
     setCombat(
       createCombat({
         char: run.char,
@@ -169,7 +207,7 @@ export default function GameRoot() {
     (state: CombatState, n: MapNode | null) => {
       if (!run || !n) return;
       const kind = n.kind === "boss" ? "boss" : n.kind === "elite" ? "elite" : "battle";
-      const gold = battleGold(run.act, kind) + battleBonusGold(run, kind) + state.goldEarned;
+      const gold = Math.round((battleGold(run.act, kind) + battleBonusGold(run, kind)) * goldMultiplier(run)) + state.goldEarned;
       const seed = Date.now();
       setRewardGold(gold);
 
@@ -264,12 +302,15 @@ export default function GameRoot() {
   const pickBossRelic = (id: string) => {
     if (!run) return;
     sfx("coin");
+    const nextActId = Math.min(3, run.act + 1) as 1 | 2 | 3;
     setRun((prev) => {
       if (!prev) return prev;
       const withRelic = addRelic(prev, id);
       const healed = healRun(withRelic, Math.round(withRelic.maxHp * 0.25));
       return nextAct(healed);
     });
+    const meta = ACT_META[nextActId];
+    showBanner({ kicker: `ACT ${nextActId}`, title: meta.name, sub: meta.tagline, color: meta.accent });
     setBossChoices([]);
     setNode(null);
     setScreen("map");
@@ -449,11 +490,21 @@ export default function GameRoot() {
 
   /* ── 렌더 ── */
   if (screen === "title") {
-    return <TitleScreen onStart={() => setScreen("select")} />;
+    return (
+      <>
+        <TitleScreen onStart={() => setScreen("select")} onCodex={() => setCodex(true)} />
+        {codex ? <CodexModal onClose={() => setCodex(false)} /> : null}
+      </>
+    );
   }
 
   if (screen === "select" || !run) {
-    return <CharacterSelect onPick={startRun} onBack={() => setScreen("title")} />;
+    return (
+      <>
+        <CharacterSelect onPick={startRun} onBack={() => setScreen("title")} />
+        {codex ? <CodexModal onClose={() => setCodex(false)} /> : null}
+      </>
+    );
   }
 
   const actMeta = actMapOf(run.map, run.act);
@@ -461,7 +512,14 @@ export default function GameRoot() {
   return (
     <>
       {screen === "map" ? (
-        <MapScreen run={run} onEnter={enterNode} onDeck={() => setModal({ cards: run.deck, title: "내 덱" })} onMute={toggleMute} muted={muted} />
+        <MapScreen
+          run={run}
+          onEnter={enterNode}
+          onDeck={() => setModal({ cards: run.deck, title: "내 덱" })}
+          onCodex={() => setCodex(true)}
+          onMute={toggleMute}
+          muted={muted}
+        />
       ) : null}
 
       {screen === "battle" && combat ? (
@@ -476,6 +534,7 @@ export default function GameRoot() {
           onUsePotion={handleUsePotion}
           onDiscardPotion={handleDiscardPotion}
           onMute={toggleMute}
+          onCodex={() => setCodex(true)}
           muted={muted}
         />
       ) : null}
@@ -535,6 +594,26 @@ export default function GameRoot() {
           onClose={() => setModal(null)}
           onSelect={modal.onSelect}
         />
+      ) : null}
+
+      {codex ? <CodexModal onClose={() => setCodex(false)} /> : null}
+
+      {/* 막 전환 · 보스 등장 배너 */}
+      {banner ? (
+        <div key={banner.id} className="anim-boss-banner pointer-events-none fixed inset-x-0 top-[18%] z-[70] flex flex-col items-center px-4">
+          <div className="mb-2 h-[2px] w-40 anim-boss-line" style={{ background: banner.color, boxShadow: `0 0 12px ${banner.color}` }} />
+          <div className="text-[10px] tracking-[0.42em]" style={{ color: banner.color }}>
+            {banner.kicker}
+          </div>
+          <div
+            className="mt-1 max-w-[92vw] truncate px-4 py-2 text-center font-arcade text-[19px] text-white sm:text-[26px]"
+            style={{ background: "rgba(8,9,16,0.72)", boxShadow: `inset 0 0 0 2px ${banner.color}88, 0 0 26px ${banner.color}55` }}
+          >
+            {banner.title}
+          </div>
+          <div className="mt-1.5 max-w-[86vw] text-center text-[11px] leading-relaxed text-white/70">{banner.sub}</div>
+          <div className="mt-2 h-[2px] w-40 anim-boss-line" style={{ background: banner.color, boxShadow: `0 0 12px ${banner.color}` }} />
+        </div>
       ) : null}
 
       {/* 보유 포션은 맵·상점 화면 상단에서 확인한다 */}

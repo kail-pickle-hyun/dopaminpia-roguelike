@@ -12,7 +12,7 @@ function hasBatchim(word: string): boolean {
 
 export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharId) => void; onBack: () => void }) {
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="relative z-10 mx-auto max-w-6xl px-4 py-6">
         <div className="mb-4 flex items-center justify-between">
@@ -53,7 +53,7 @@ export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharI
                   </span>
                 </div>
 
-                <p className="mb-2 min-h-[54px] text-[11.5px] leading-relaxed text-white/70">{c.gimmick}</p>
+                <p className="mb-2 min-h-[54px] text-[12px] leading-relaxed text-white/75">{c.gimmick}</p>
 
                 <div className="mb-2 p-2 text-[11px]" style={{ background: "rgba(255,255,255,0.03)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.08)" }}>
                   <div className="mb-1 text-[10px] tracking-wide text-amber-300/90">시작 유물 · {c.relic}</div>

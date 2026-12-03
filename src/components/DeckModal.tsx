@@ -32,9 +32,9 @@ export default function DeckModal({
             닫기 ✕
           </button>
         </div>
-        {selectLabel ? <div className="mb-2 text-[11px] text-amber-300">{selectLabel}</div> : null}
+        {selectLabel ? <div className="mb-2 text-[11.5px] leading-relaxed text-amber-300">{selectLabel}</div> : null}
         {cards.length === 0 ? (
-          <div className="py-8 text-center text-[12px] text-white/35">{emptyText}</div>
+          <div className="py-8 text-center text-[12.5px] text-white/40">{emptyText}</div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {cards.map((c, i) => (

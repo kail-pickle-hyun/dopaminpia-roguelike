@@ -17,7 +17,7 @@ export default function ResultScreen({
   const char = CHARACTERS.find((c) => c.id === run.char)!;
   const score = run.battlesWon * 150 + run.gold + run.floor * 60 + (victory ? 1500 : 0);
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)", filter: victory ? "brightness(0.55)" : "brightness(0.3) grayscale(0.6)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.9), rgba(11,12,20,0.75))" }} />
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-2xl flex-col items-center justify-center px-4 text-center">

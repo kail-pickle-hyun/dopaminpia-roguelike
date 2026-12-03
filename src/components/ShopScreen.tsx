@@ -32,7 +32,7 @@ export default function ShopScreen({
   const discount = run.relics.some((r) => r === "loyaltycard");
 
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.92), rgba(11,12,20,0.82))" }} />
       <div className="relative z-10 mx-auto max-w-4xl px-3 pb-[176px] pt-5 sm:px-4">
@@ -56,7 +56,7 @@ export default function ShopScreen({
           </div>
         </div>
 
-        <div className="mb-2 px-1 text-[10px] leading-relaxed text-white/35">
+        <div className="mb-2 px-1 text-[10.5px] leading-relaxed text-white/40">
           · 카드 제거는 덱에서 1장을 영구 삭제한다. (가격은 제거할 때마다 오른다)
           <br />· 유물 {Object.keys(RELICS).length}종 · 포션 {Object.keys(POTIONS).length}종이 상점·보상·이벤트에서 나온다.
         </div>
@@ -78,9 +78,10 @@ export default function ShopScreen({
                   {icon}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12px] font-bold text-white">{item.name}</div>
-                  <div className="line-clamp-2 text-[9.5px] leading-snug text-white/55">{item.desc}</div>
-                  <div className="text-[9px] text-white/35">{KIND_LABEL[item.kind]}</div>
+                  <div className="truncate text-[12.5px] font-bold text-white">{item.name}</div>
+                  <div className="line-clamp-2 text-[10.5px] leading-relaxed text-white/60">{item.desc}</div>
+                  {item.flavor ? <div className="line-clamp-1 text-[9.5px] italic leading-snug text-white/30">{item.flavor}</div> : null}
+                  <div className="text-[9.5px] text-white/35">{KIND_LABEL[item.kind]}</div>
                 </div>
                 <button
                   className={`btn-pixel shrink-0 px-2.5 py-2 text-[11px] ${afford && !sold && !blocked ? "btn-primary" : "btn-ghost"}`}

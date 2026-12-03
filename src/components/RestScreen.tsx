@@ -17,7 +17,7 @@ export default function RestScreen({
   onSkip: () => void;
 }) {
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.94), rgba(30,16,8,0.88))" }} />
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-2xl flex-col justify-center px-4 pb-[92px] pt-8">
@@ -31,7 +31,7 @@ export default function RestScreen({
           </div>
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <h2 className="mb-1 text-[19px] font-bold text-white">모닥불</h2>
-            <p className="text-[11.5px] leading-relaxed text-white/60">
+            <p className="text-[12px] leading-relaxed text-white/65">
               불꽃이 규칙의 흔적을 태운다. 휴식으로 몸을 회복하거나, 단조로 카드 한 장을 강화하자.
             </p>
             <div className="mt-2 flex flex-wrap justify-center gap-2 text-[10px] sm:justify-start">
@@ -57,7 +57,7 @@ export default function RestScreen({
             disabled={run.hp >= run.maxHp}
           >
             <span className="text-[13px] font-bold text-white">휴식 · 최대 HP 30% 회복</span>
-            <span className="text-[10.5px] text-white/50">체력 +{healAmount} (현재 {run.hp}/{run.maxHp})</span>
+            <span className="text-[11px] text-white/55">체력 +{healAmount} (현재 {run.hp}/{run.maxHp})</span>
           </button>
           <button
             className="btn-pixel flex-col items-start gap-[2px] px-3 py-3 text-left"
@@ -65,7 +65,7 @@ export default function RestScreen({
             onClick={onSmith}
           >
             <span className="text-[13px] font-bold text-white">단조 · 카드 1장 강화(+)</span>
-            <span className="text-[10.5px] text-white/50">덱의 카드 1장을 영구 강화</span>
+            <span className="text-[11px] text-white/55">덱의 카드 1장을 영구 강화</span>
           </button>
         </div>
 

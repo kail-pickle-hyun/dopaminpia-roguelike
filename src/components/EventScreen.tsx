@@ -80,7 +80,7 @@ export default function EventScreen({
 }) {
   const ev = EVENTS[kind];
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-20" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.94), rgba(11,12,20,0.84))" }} />
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-3xl flex-col justify-center px-4 pb-[92px] pt-8">
@@ -97,7 +97,7 @@ export default function EventScreen({
           <img src={ev.sprite} alt={ev.name} className="pixel h-[132px] w-auto object-contain" style={{ filter: `drop-shadow(0 0 14px ${ev.color}66)` }} />
           <div className="flex-1">
             <h2 className="mb-1 text-[19px] font-bold text-white">{ev.title}</h2>
-            <p className="text-[12px] italic leading-relaxed text-white/60">{ev.quote}</p>
+            <p className="text-[12.5px] italic leading-relaxed text-white/70">{ev.quote}</p>
             <div className="mt-2 flex gap-2 text-[10px]">
               <span className="text-white/45">
                 HP {run.hp}/{run.maxHp}
@@ -126,7 +126,7 @@ export default function EventScreen({
                   {opt.label}
                   {opt.cost ? <span style={{ color: "#f0b429" }}> · {opt.cost}G</span> : null}
                 </span>
-                <span className="text-[10.5px] text-white/50 sm:text-[11px]">{poor ? "골드가 부족하다" : opt.desc}</span>
+                <span className="text-[11px] leading-relaxed text-white/55 sm:text-[11.5px]">{poor ? "골드가 부족하다" : opt.desc}</span>
               </button>
             );
           })}

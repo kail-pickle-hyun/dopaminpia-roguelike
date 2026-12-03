@@ -10,6 +10,8 @@ export interface EnemyTemplate {
   ruleMaker?: boolean;
   act: 1 | 2 | 3;
   title: string;
+  /** 세계관 한 줄 (도감 · 맵) */
+  flavor: string;
   pattern: EnemyIntent[];
 }
 
@@ -55,6 +57,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "doll",
     name: "글리치 인형",
     title: "도파민을 삼킨 솔로몬의 인형",
+    flavor: "“버려진 인형은 마지막 시청자를 기억한다.”",
     sprite: "/sprites/enemy_mob.png",
     act: 1,
     hp: 44,
@@ -69,6 +72,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "imp",
     name: "스크롤 마귀",
     title: "알고리즘에 굶주린 잔해",
+    flavor: "“무한 스크롤을 먹고 자란 작은 악마.”",
     sprite: "/sprites/enemy_mob.png",
     act: 1,
     hp: 36,
@@ -82,6 +86,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "elite",
     name: "야망",
     title: "엘리트 · AIM-01 스트라이커",
+    flavor: "“조준선 안에 들어온 것은 이미 팔린 물건이다.”",
     sprite: "/sprites/enemy_elite.png",
     act: 1,
     hp: 124,
@@ -97,6 +102,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "boss_solomon",
     name: "솔로몬",
     title: "1막 보스 · 도파민 인형술사",
+    flavor: "“무대 위의 인형은 관객이 없어도 춤춘다. 내가 실을 당기니까.”",
     sprite: "/sprites/boss_solomon.png",
     act: 1,
     hp: 172,
@@ -114,6 +120,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "neon_crawler",
     name: "네온 크롤러",
     title: "광고판을 기어다니는 알고리즘 벌레",
+    flavor: "“클릭 한 번에 알을 낳는다.”",
     sprite: "/sprites/enemy_act2_a.png",
     act: 2,
     hp: 58,
@@ -128,6 +135,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "algo_hound",
     name: "알고리즘 하운드",
     title: "추천 피드를 쫓는 사냥개",
+    flavor: "“네 취향을 물고 늘어진다. 놓아주지 않는다.”",
     sprite: "/sprites/enemy_act2_b.png",
     act: 2,
     hp: 52,
@@ -141,6 +149,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "act2_elite",
     name: "넥서스 집행자",
     title: "엘리트 · 도심 통제 프로토콜",
+    flavor: "“통제되지 않는 밤은 존재하지 않는다.”",
     sprite: "/sprites/enemy_act2_elite.png",
     act: 2,
     hp: 158,
@@ -156,6 +165,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "boss_ambition",
     name: "야망 Mk.II",
     title: "2막 보스 · 심판관",
+    flavor: "“판결은 이미 내려졌다. 너는 지금 그 문장을 읽는 중이다.”",
     sprite: "/sprites/boss_ambition.png",
     act: 2,
     hp: 290,
@@ -173,6 +183,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "rule_shard",
     name: "룰 파편",
     title: "부서진 규칙의 날카로운 조각",
+    flavor: "“읽히지 않는 조항은 칼날이 된다.”",
     sprite: "/sprites/enemy_act3_a.png",
     act: 3,
     hp: 76,
@@ -186,6 +197,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "clause_golem",
     name: "조항 골렘",
     title: "계약서로 빚어진 수호자",
+    flavor: "“작은 글씨로 이루어진 몸. 그래서 더 단단하다.”",
     sprite: "/sprites/enemy_act3_b.png",
     act: 3,
     hp: 88,
@@ -200,6 +212,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "act3_elite",
     name: "조항 집행자",
     title: "엘리트 · 최종 조항의 집행자",
+    flavor: "“집행은 협상이 아니다. 순서일 뿐이다.”",
     sprite: "/sprites/enemy_act3_elite.png",
     act: 3,
     hp: 228,
@@ -215,6 +228,7 @@ export const ENEMIES: Record<string, EnemyTemplate> = {
     key: "boss_mystery",
     name: "Mystery",
     title: "최종 보스 · 규칙파괴자",
+    flavor: "“규칙을 부순다고? 아니. 규칙을 다시 쓰는 거야. 매 턴.”",
     sprite: "/sprites/mystery_boss.png",
     act: 3,
     hp: 440,

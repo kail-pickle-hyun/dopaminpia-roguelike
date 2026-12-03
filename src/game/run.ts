@@ -1,6 +1,6 @@
 import { CARDS, cardText, rewardPool } from "./cards";
 import { characterById, starterDeck } from "./characters";
-import { RELICS, bossRelicPool, NORMAL_RELICS } from "./relics";
+import { RELICS, bossRelicPool, NORMAL_RELICS, goldMultOf } from "./relics";
 import { POTION_IDS, POTIONS } from "./potions";
 import { createMap, floorOptions, actMapOf } from "./map";
 import type { ActId, CardDef, CardInstance, CharId, MapNode, RunState } from "./types";
@@ -143,6 +143,7 @@ export interface ShopItem {
   id: string;
   name: string;
   desc: string;
+  flavor?: string;
   price: number;
   upgraded?: boolean;
   sold?: boolean;
@@ -177,6 +178,7 @@ export function rollShop(run: RunState, seed: number, act: ActId): ShopItem[] {
       id,
       name: rel.name,
       desc: rel.desc,
+      flavor: rel.flavor,
       price: shopPrice(run, rel.rarity === "rare" ? 125 : rel.rarity === "uncommon" ? 105 : 85),
     });
   }
@@ -189,7 +191,7 @@ export function rollShop(run: RunState, seed: number, act: ActId): ShopItem[] {
   }
   for (const id of potionIds) {
     const p = POTIONS[id];
-    items.push({ kind: "potion", id, name: p.name, desc: p.desc, price: shopPrice(run, 48), color: p.color });
+    items.push({ kind: "potion", id, name: p.name, desc: p.desc, flavor: p.flavor, price: shopPrice(run, 48), color: p.color });
   }
 
   items.push({
@@ -239,6 +241,11 @@ export function battleBonusGold(run: RunState, kind: "battle" | "elite" | "boss"
   const badge = run.relics.reduce((acc, id) => acc + (RELICS[id]?.goldBonus ?? 0), 0);
   const elite = kind === "elite" ? run.relics.reduce((acc, id) => acc + (RELICS[id]?.eliteGold ?? 0), 0) : 0;
   return badge + elite;
+}
+
+/** 미다스 커넥션 등 골드 획득 배율 (전투 보상 골드에 적용) */
+export function goldMultiplier(run: RunState): number {
+  return goldMultOf(run.relics);
 }
 
 export function cardById(id: string): CardDef {

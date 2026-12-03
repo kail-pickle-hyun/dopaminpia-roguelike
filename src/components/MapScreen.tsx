@@ -14,12 +14,14 @@ export default function MapScreen({
   run,
   onEnter,
   onDeck,
+  onCodex,
   onMute,
   muted,
 }: {
   run: RunState;
   onEnter: (node: MapNode) => void;
   onDeck: () => void;
+  onCodex: () => void;
   onMute: () => void;
   muted: boolean;
 }) {
@@ -29,7 +31,7 @@ export default function MapScreen({
   const [showRelics, setShowRelics] = useState(true);
 
   return (
-    <div className="relative min-h-[100svh] w-full">
+    <div className="anim-screen-in relative min-h-[100svh] w-full">
       <div className="absolute inset-0 bg-cover bg-center opacity-30" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.9), rgba(11,12,20,0.6) 40%, rgba(11,12,20,0.95))" }} />
 
@@ -55,6 +57,9 @@ export default function MapScreen({
               </span>
               <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={onDeck}>
                 덱 {run.deck.length}
+              </button>
+              <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={onCodex}>
+                도감
               </button>
               <button className="btn-pixel btn-ghost px-2 py-1 text-[11px]" onClick={onMute} aria-label="소리 전환">
                 {muted ? "🔇" : "🔊"}
@@ -173,7 +178,7 @@ export default function MapScreen({
                     {NODE_LABEL[node.kind]}
                   </div>
                   <div className="truncate text-[13px] font-bold text-white">{node.title}</div>
-                  <div className="line-clamp-2 text-[10px] leading-snug text-white/50">{node.subtitle}</div>
+                  <div className="line-clamp-2 text-[11px] leading-relaxed text-white/55">{node.subtitle}</div>
                   <div className="mt-1.5 inline-block px-2 py-[2px] text-[10px] font-bold" style={{ background: `${color}1f`, boxShadow: `inset 0 0 0 1px ${color}77`, color }}>
                     {isBoss ? "최종 결전" : node.kind === "shop" ? "입장" : node.kind === "rest" ? "불 피우기" : node.kind === "event" ? "방문" : "돌입"}
                   </div>

@@ -55,8 +55,8 @@ export default function CardView({
           : card.upgraded
             ? `inset 0 0 0 2px ${upColor}bb, inset 0 -4px 0 rgba(0,0,0,0.35), 0 0 10px rgba(240,180,41,0.25)`
             : `inset 0 0 0 2px ${rarity}55, inset 0 -4px 0 rgba(0,0,0,0.35)`,
-        width: compact ? 108 : undefined,
-        height: compact ? 140 : 150,
+        width: compact ? 110 : undefined,
+        height: compact ? 150 : 160,
       }}
     >
       <div className="flex items-start gap-1">
@@ -71,11 +71,11 @@ export default function CardView({
           {cost}
         </div>
         <div className="min-w-0 flex-1 text-right">
-          <div className="line-clamp-2 min-h-[25px] text-[11.5px] font-bold leading-[1.1]" style={{ color: card.upgraded ? "#ffe9a8" : "#f1eefb" }}>
+          <div className="line-clamp-2 min-h-[27px] text-[12px] font-bold leading-[1.15]" style={{ color: card.upgraded ? "#ffe9a8" : "#f1eefb" }}>
             {name}
             {card.upgraded ? <span style={{ color: upColor }}>+</span> : null}
           </div>
-          <div className="truncate text-[9px] uppercase tracking-wider" style={{ color: rarity }}>
+          <div className="truncate text-[9.5px] uppercase tracking-wider" style={{ color: rarity }}>
             {TYPE_LABEL[def.type] ?? def.type}
             {def.exhaust ? " · 소모" : ""}
             {card.upgraded ? " · 강화" : ""}
@@ -84,15 +84,15 @@ export default function CardView({
       </div>
 
       <div
-        className="my-1 min-h-0 flex-1 overflow-hidden px-0.5 text-[10.5px] leading-[1.35] text-white/75"
-        style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 4 }}
+        className="my-1 min-h-0 flex-1 overflow-hidden px-0.5 text-[11.5px] leading-[1.55] text-white/80"
+        style={{ borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 5 }}
       >
         {cardText(def, card.upgraded)}
       </div>
 
       <div className="flex items-center justify-between">
         {def.tag ? <span className="tag-chip">{def.tag}</span> : <span className="text-[9px] text-white/25">—</span>}
-        {card.upgraded ? <span className="text-[9px]" style={{ color: upColor }}>강화</span> : null}
+        {card.upgraded ? <span className="text-[9px] font-bold" style={{ color: upColor }}>강화</span> : null}
       </div>
     </div>
   );

@@ -15,7 +15,10 @@ import {
 } from "../src/game/engine";
 import { createMap, floorOptions } from "../src/game/map";
 import { addRelic, advanceFloor, createRun, nextAct, restHealAmount, shopPrice } from "../src/game/run";
-import { bossRelicPool } from "../src/game/relics";
+import { bossRelicPool, RELICS, RELIC_ICON } from "../src/game/relics";
+import { POTIONS } from "../src/game/potions";
+import { ENEMIES } from "../src/game/enemies";
+import { BADGE_STATUS, STATUS } from "../src/game/status";
 import type { CardInstance, CharId, CombatState } from "../src/game/types";
 
 function combat(char: CharId, ids: string[], enemies = ["doll"], seed = 12345, relics: string[] = [], potions: string[] = []): CombatState {
@@ -421,9 +424,9 @@ describe("3막 맵 구조", () => {
     assert.equal(floorOptions(map, 2, 1).length, 2);
   });
 
-  it("막 보스 유물은 1막·2막 각각 3종", () => {
-    assert.equal(bossRelicPool(1).length, 3);
-    assert.equal(bossRelicPool(2).length, 3);
+  it("막 보스 유물은 1막·2막 각각 6종(선택지 3종 추첨)", () => {
+    assert.equal(bossRelicPool(1).length, 6);
+    assert.equal(bossRelicPool(2).length, 6);
   });
 });
 
@@ -482,5 +485,262 @@ describe("손패/드로우", () => {
     drawCards(s, 3);
     assert.ok(s.hand.length > 0);
     assert.equal(s.hand.length + s.drawPile.length + s.discardPile.length, 5);
+  });
+});
+
+/* ───────────────── 신규 확장: 유물·포션·도감 데이터 ───────────────── */
+
+describe("확장 데이터", () => {
+  it("유물 50종 이상 · 포션 15종 이상이고, 모두 플레이버 텍스트를 가진다", () => {
+    const relics = Object.values(RELICS);
+    assert.ok(relics.length >= 50, `유물 ${relics.length}종`);
+    assert.ok(Object.keys(POTIONS).length >= 15, `포션 ${Object.keys(POTIONS).length}종`);
+    for (const r of relics) {
+      assert.ok(r.flavor && r.flavor.length > 4, `${r.id} flavor missing`);
+      assert.ok(r.desc.length > 4, `${r.id} desc missing`);
+      assert.ok(RELIC_ICON[r.id], `${r.id} icon missing`);
+    }
+    for (const p of Object.values(POTIONS)) {
+      assert.ok(p.flavor && p.desc, `${p.id} flavor missing`);
+    }
+    for (const e of Object.values(ENEMIES)) {
+      assert.ok(e.flavor && e.flavor.length > 4, `${e.key} flavor missing`);
+    }
+  });
+
+  it("보스 유물 풀은 막마다 3개 이상이고 전부 선택 가능한 보스 등급이다", () => {
+    for (const act of [1, 2] as const) {
+      const pool = bossRelicPool(act);
+      assert.ok(pool.length >= 3);
+      for (const id of pool) assert.equal(RELICS[id].rarity, "boss");
+    }
+  });
+
+  it("도감 상태이상 정의가 배지 키와 맞물린다", () => {
+    for (const id of Object.values(BADGE_STATUS)) assert.ok(STATUS[id], `${id} missing`);
+    assert.ok(STATUS.poison.desc.includes("중독"));
+    assert.ok(STATUS.core.desc.includes("코어"));
+  });
+});
+
+describe("신규 유물 훅", () => {
+  it("역병의 씨앗: 전투 시작 시 모든 적 중독 +3", () => {
+    const s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll", "imp"], 3, ["plague_seed"]);
+    assert.ok(s.enemies.every((e) => e.poison === 3));
+  });
+
+  it("거울 껍질: 전투 시작 방어도 +8", () => {
+    const s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["mirror_shell"]);
+    assert.equal(s.player.block, 8);
+  });
+
+  it("탐욕의 손: 보유 골드 25당 방어도 +1", () => {
+    const deck = [makeInst("mk_blade", false, "g1"), makeInst("mk_blade", false, "g2"), makeInst("mk_blade", false, "g3"), makeInst("mk_blade", false, "g4"), makeInst("mk_blade", false, "g5")];
+    const s = createCombat({ char: "mk", deck, enemyKeys: ["doll"], seed: 3, hp: 70, maxHp: 70, relics: ["greedy_hand"], gold: 120 });
+    assert.equal(s.player.block, 4);
+  });
+
+  it("철의 판결: 공격 피해 +10%", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["iron_verdict"]);
+    s.enemies[0].hp = 100;
+    s.enemies[0].maxHp = 100;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(100 - s.enemies[0].hp, 10);
+  });
+
+  it("제로 와이어: 0코스트 카드 피해 +2", () => {
+    let plain = combat("ordinary", ["od_katana", "od_katana", "od_katana", "od_katana", "od_katana"], ["doll"], 3);
+    let wired = combat("ordinary", ["od_katana", "od_katana", "od_katana", "od_katana", "od_katana"], ["doll"], 3, ["zero_wire"]);
+    plain.enemies[0].hp = 100;
+    wired.enemies[0].hp = 100;
+    plain = playCard(plain, handIndex(plain, "od_katana"), 0);
+    wired = playCard(wired, handIndex(wired, "od_katana"), 0);
+    assert.equal(100 - plain.enemies[0].hp, 4);
+    assert.equal(100 - wired.enemies[0].hp, 6);
+  });
+
+  it("독성 낭: 부여하는 중독 +1", () => {
+    let s = combat("editb", ["eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch", "eb_scratch"], ["doll"], 3, ["toxic_sac"]);
+    s.enemies[0].hp = 200;
+    s = playCard(s, handIndex(s, "eb_scratch"), 0);
+    assert.ok(s.enemies[0].poison >= 2);
+  });
+
+  it("방벽 증폭기: 카드 방어도 +20%", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, ["bulwark_amp"]);
+    s = playCard(s, handIndex(s, "mk_shield"), 0);
+    assert.equal(s.player.block, 8);
+  });
+
+  it("풍차: 카드를 내서 손패가 비면 1장 드로우", () => {
+    const s = combat("mk", ["mk_blade", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, ["windmill"]);
+    s.hand = [makeInst("mk_blade", false, "w1")];
+    s.drawPile = [makeInst("mk_shield", false, "w2")];
+    s.discardPile = [];
+    const played = playCard(s, 0);
+    assert.equal(played.hand.length, 1);
+  });
+
+  it("순환의 톱니: 버린 더미 재순환 시 2장 추가 드로우", () => {
+    const s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["cyclone_gear"]);
+    s.hand = [];
+    s.drawPile = [];
+    s.discardPile = [makeInst("mk_blade", false, "c1"), makeInst("mk_blade", false, "c2"), makeInst("mk_blade", false, "c3")];
+    drawCards(s, 1);
+    assert.equal(s.hand.length, 3);
+  });
+
+  it("혈서 계약: 피해를 받으면 방어도 +4", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll", "imp"], 3, ["blood_pact"]);
+    s.hand = [];
+    s.player.energy = 0;
+    s = endTurn(s);
+    // 인형 8 피해 → 방어도 +4 → 마귀 6 피해 중 4를 흡수
+    assert.equal(s.player.hp, 70 - 8 - 2);
+  });
+
+  it("철벽: 방어도 15 이상으로 턴을 끝내면 다음 턴 +5", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, ["iron_wall"]);
+    s.hand = [];
+    s.player.block = 15;
+    s.player.energy = 0;
+    s = endTurn(s);
+    assert.equal(s.player.block, 5);
+  });
+
+  it("흡혈 이빨: 적 처치 시 체력 4 회복", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["vamp_fang"]);
+    s.player.hp = 40;
+    s.enemies[0].hp = 5;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(s.player.hp, 44);
+  });
+
+  it("꼭두각시 손: 적 처치 시 에너지 +1", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["marionette_hand"]);
+    s.enemies[0].hp = 5;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(s.player.energy, 3);
+  });
+
+  it("실끊기 가위: 매 턴 첫 공격이 대상을 약화 1", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["string_cutter"]);
+    s.enemies[0].hp = 100;
+    s.enemies[0].maxHp = 100;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(s.enemies[0].weak, 1);
+  });
+
+  it("처형인의 표식: 체력 30% 이하 적에게 +50%", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["executioner"]);
+    s.enemies[0].hp = 50;
+    s.enemies[0].maxHp = 200;
+    const before = s.enemies[0].hp;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(before - s.enemies[0].hp, 14);
+  });
+
+  it("독심장: 중독 15 이상 적에게 +20%", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["venom_core"]);
+    s.enemies[0].hp = 100;
+    s.enemies[0].maxHp = 100;
+    s.enemies[0].poison = 15;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(100 - s.enemies[0].hp, 11);
+  });
+
+  it("광폭의 심장: 체력 50% 이하에서 +15%", () => {
+    let s = combat("mk", ["mk_blade", "mk_blade", "mk_blade", "mk_blade", "mk_blade"], ["doll"], 3, ["berserk_heart"]);
+    s.player.hp = 30;
+    s.enemies[0].hp = 100;
+    s.enemies[0].maxHp = 100;
+    s = playCard(s, handIndex(s, "mk_blade"), 0);
+    assert.equal(100 - s.enemies[0].hp, 10);
+  });
+
+  it("미다스 커넥션: 골드 획득 +25%", () => {
+    let s = combat("pudding", ["pd_grant", "pd_grant", "pd_grant", "pd_grant", "pd_grant"], ["doll"], 3, ["midas_connection"]);
+    s = playCard(s, handIndex(s, "pd_grant"), 0);
+    assert.equal(s.goldEarned, 10);
+  });
+});
+
+describe("신규 포션", () => {
+  it("도파민 폭탄: 전체 피해 14 + 도파민 2", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll", "imp"], 3, [], ["dopamine_bomb"]);
+    const before = s.enemies.map((e) => e.hp);
+    s = usePotion(s, 0);
+    assert.equal(before[0] - s.enemies[0].hp, 14);
+    assert.equal(before[1] - s.enemies[1].hp, 14);
+    assert.equal(s.dopamine, 2);
+  });
+
+  it("거울 방패: 방어도 12 + 반사 4", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, [], ["mirror_shield"]);
+    s = usePotion(s, 0);
+    assert.equal(s.player.block, 12);
+    assert.equal(s.player.reflect, 4);
+  });
+
+  it("시간 왜곡: 에너지 +1, 드로우 2", () => {
+    const ids = Array.from({ length: 10 }, (_, i) => (i % 2 ? "mk_blade" : "mk_shield"));
+    let s = combat("mk", ids, ["doll"], 3, [], ["time_warp"]);
+    const energy = s.player.energy;
+    const hand = s.hand.length;
+    s = usePotion(s, 0);
+    assert.equal(s.player.energy, energy + 1);
+    assert.equal(s.hand.length, hand + 2);
+  });
+
+  it("독성 안개: 모든 적 중독 +5, 약화 1", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll", "imp"], 3, [], ["toxic_fog"]);
+    s = usePotion(s, 0);
+    assert.ok(s.enemies.every((e) => e.poison === 5 && e.weak === 1));
+  });
+
+  it("연금 촉매: 보유 유물 수 비례 피해·회복", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll", "imp"], 3, ["mirror_shell", "injector", "battery"], ["alchemy_catalyst"]);
+    s.player.hp = 40;
+    const before = s.enemies.map((e) => e.hp);
+    s = usePotion(s, 0);
+    assert.equal(before[0] - s.enemies[0].hp, 6);
+    assert.equal(before[1] - s.enemies[1].hp, 6);
+    assert.equal(s.player.hp, 43);
+  });
+
+  it("광폭 혈청: 힘 +3, 체력 -6", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, [], ["berserk_serum"]);
+    s = usePotion(s, 0);
+    assert.equal(s.player.strength, 3);
+    assert.equal(s.player.hp, 64);
+  });
+
+  it("불사조 재: 체력 30 회복 + 약화 해제", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, [], ["phoenix_ash"]);
+    s.player.hp = 30;
+    s.player.weak = 2;
+    s = usePotion(s, 0);
+    assert.equal(s.player.hp, 60);
+    assert.equal(s.player.weak, 0);
+  });
+
+  it("행운 주사위: 세 가지 결과 중 하나가 결정적으로 나온다", () => {
+    const seenOutcomes = new Set<string>();
+    for (let seed = 1; seed <= 24; seed += 1) {
+      let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], seed, [], ["lucky_dice"]);
+      s.player.hp = 40;
+      s = usePotion(s, 0);
+      const outcome = s.player.hp > 40 ? "heal" : s.player.block > 0 ? "block" : s.player.energy > 3 || s.hand.length > 5 ? "draw" : "none";
+      assert.notEqual(outcome, "none", `seed ${seed} 결과 없음`);
+      seenOutcomes.add(outcome);
+    }
+    assert.ok(seenOutcomes.size >= 2, `결과 ${[...seenOutcomes].join(",")}`);
+  });
+
+  it("연금 증류기·휴대용 플라스크: 포션 사용 시 중독 +2 / 에너지 +1", () => {
+    let s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 3, ["alembic", "flask"], ["nano_shield"]);
+    s = usePotion(s, 0);
+    assert.equal(s.enemies[0].poison, 2);
+    assert.equal(s.player.energy, 4);
   });
 });
