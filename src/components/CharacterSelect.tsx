@@ -1,10 +1,8 @@
 "use client";
 
-import CardView from "./CardView";
 import { CHARACTERS } from "@/game/characters";
 import { CARDS } from "@/game/cards";
-import type { CardInstance, CharId } from "@/game/types";
-import { makeInst } from "@/game/engine";
+import type { CharId } from "@/game/types";
 
 export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharId) => void; onBack: () => void }) {
   return (
@@ -23,7 +21,7 @@ export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharI
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {CHARACTERS.map((c) => {
-            const preview: CardInstance[] = c.cards.map((id, i) => makeInst(id, false, `${id}-p${i}`));
+            const preview = c.cards.map((id, i) => ({ id, uid: `${id}-p${i}` }));
             return (
               <div
                 key={c.id}
@@ -56,14 +54,21 @@ export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharI
                   <div className="text-white/55">{c.relicDesc}</div>
                 </div>
 
-                <div className="mb-3 flex gap-1 overflow-x-auto">
-                  {preview.map((card) => (
-                    <div key={card.uid} className="min-w-[92px] flex-1">
-                      <div className="pointer-events-none origin-top-left scale-[0.72]" style={{ width: 128 }}>
-                        <CardView card={card} compact />
+                <div className="mb-3 grid grid-cols-3 gap-1">
+                  {preview.map((card) => {
+                    const d = CARDS[card.id];
+                    return (
+                      <div key={card.uid} className="min-w-0 p-1" style={{ background: "rgba(255,255,255,0.04)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.08)" }}>
+                        <div className="flex items-center gap-1">
+                          <span className="font-arcade text-[9px]" style={{ color: c.accent }}>
+                            {d.cost}
+                          </span>
+                          <span className="truncate text-[9.5px] text-white/85">{d.name}</span>
+                        </div>
+                        <div className="truncate text-[8.5px] text-white/40">{d.text}</div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="mt-auto">

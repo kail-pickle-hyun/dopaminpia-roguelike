@@ -33,6 +33,13 @@ function lcg(seed: number) {
   };
 }
 
+const STARTER_RELIC: Record<CharId, string> = {
+  mk: "core",
+  ordinary: "glove",
+  editb: "stinger",
+  pudding: "medici",
+};
+
 export function createRun(char: CharId, seed = Date.now()): RunState {
   const c = characterById(char);
   const deck: CardInstance[] = starterDeck(char).map((id, i) => makeInst(id, false, `${id}-d${i}`));
@@ -42,7 +49,7 @@ export function createRun(char: CharId, seed = Date.now()): RunState {
     maxHp: c.hp,
     gold: 40,
     deck,
-    relics: [char],
+    relics: [STARTER_RELIC[char]],
     floor: 1,
     maxFloor: 5,
     seed: seed >>> 0,

@@ -21,12 +21,12 @@ function needsTarget(def: CardDef): boolean {
 }
 
 const INTENT_ICON: Record<string, string> = {
-  attack: "⚔",
-  attack_multi: "⚡",
-  block: "🛡",
-  buff: "✥",
-  debuff: "☠",
-  special: "✷",
+  attack: "\u2694\uFE0F",
+  attack_multi: "\u26A1\uFE0F",
+  block: "\uD83D\uDEE1\uFE0F",
+  buff: "\u2725",
+  debuff: "\u2620\uFE0F",
+  special: "\u2737",
 };
 
 function IntentBadge({ enemy }: { enemy: Enemy }) {
@@ -149,6 +149,11 @@ export default function BattleScreen({
       setSelected(index);
       return;
     }
+    const alive = combat.enemies.filter((e) => !e.dead);
+    if (alive.length === 1) {
+      play(index, combat.enemies.indexOf(alive[0]));
+      return;
+    }
     setSelected(index);
   };
 
@@ -216,14 +221,14 @@ export default function BattleScreen({
   const rule = combat.rules[0];
 
   return (
-    <div className="relative min-h-[100svh] w-full overflow-hidden">
+    <div className="relative h-[100svh] w-full overflow-hidden">
       {/* 배경 */}
       <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url(/sprites/battle_bg.jpg)", filter: "brightness(0.6)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(11,12,20,0.7) 0%, rgba(11,12,20,0.2) 35%, rgba(11,12,20,0.92) 100%)" }} />
 
       {flash ? <div className="anim-flash pointer-events-none absolute inset-0 z-40 bg-white" /> : null}
 
-      <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-5xl flex-col px-2 pb-2 sm:px-4">
+      <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-2 sm:px-4">
         {/* 상단 바 */}
         <div className="flex items-center justify-between gap-2 py-2">
           <div className="text-[11px] text-white/55">{floorLabel}</div>
@@ -248,7 +253,7 @@ export default function BattleScreen({
         ) : null}
 
         {/* 전장 */}
-        <div className="relative flex-1" style={{ minHeight: 250 }}>
+        <div className="relative flex-1" style={{ minHeight: 220, maxHeight: 430 }}>
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 pb-2">
             {/* 플레이어 */}
             <div className="relative flex flex-col items-center">
@@ -266,10 +271,11 @@ export default function BattleScreen({
                 className={`relative ${playerHit && now - playerHit < 320 ? "anim-hit" : ""} ${combat.titan > 0 ? "anim-pulse" : ""}`}
                 style={{ transform: playerLunge && now - playerLunge < 320 ? "translateX(18px)" : undefined, transition: "transform 300ms" }}
               >
+                {char.titanSprite ? <img src={char.titanSprite} alt="" aria-hidden className="pointer-events-none absolute h-0 w-0 opacity-0" /> : null}
                 <img
                   src={sprite}
                   alt={char.name}
-                  className="pixel h-[130px] w-auto object-contain sm:h-[190px]"
+                  className="pixel h-[126px] w-auto object-contain sm:h-[178px]"
                   style={{ filter: `drop-shadow(0 0 14px ${combat.titan > 0 ? "#a855f7" : char.accent}66)` }}
                 />
                 {floats
@@ -297,7 +303,7 @@ export default function BattleScreen({
                       <img
                         src={enemy.sprite}
                         alt={enemy.name}
-                        className={`pixel h-[110px] w-auto object-contain transition-opacity sm:h-[170px] ${enemy.dead ? "opacity-25 grayscale" : ""} ${
+                        className={`pixel w-auto object-contain transition-opacity ${enemy.boss ? "h-[130px] sm:h-[215px]" : "h-[104px] sm:h-[160px]"} ${enemy.dead ? "opacity-25 grayscale" : ""} ${
                           hitEnemies[enemy.key] && now - hitEnemies[enemy.key] < 320 ? "anim-hit" : ""
                         } ${targeting && !enemy.dead ? "anim-pulse" : ""}`}
                         style={{
@@ -384,7 +390,7 @@ export default function BattleScreen({
 
         {/* 손패 + 턴 종료 */}
         <div className="flex items-end gap-2">
-          <div className="hand-scroll flex flex-1 items-end gap-1.5 pb-1">
+          <div className="hand-scroll flex flex-1 items-end gap-1.5 pb-1" style={{ maxHeight: 210 }}>
             {combat.hand.map((inst, idx) => {
               const def = CARDS[inst.id];
               const cost = def ? effectiveCost(combat, def) : 0;
