@@ -253,7 +253,7 @@ export default function BattleScreen({
         ) : null}
 
         {/* 전장 */}
-        <div className="relative flex-1" style={{ minHeight: 220, maxHeight: 430 }}>
+        <div className="relative min-h-0 flex-1" style={{ minHeight: 200 }}>
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 pb-2">
             {/* 플레이어 */}
             <div className="relative flex flex-col items-center">

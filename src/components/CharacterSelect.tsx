@@ -4,6 +4,12 @@ import { CHARACTERS } from "@/game/characters";
 import { CARDS } from "@/game/cards";
 import type { CharId } from "@/game/types";
 
+function hasBatchim(word: string): boolean {
+  const code = word.charCodeAt(word.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+
 export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharId) => void; onBack: () => void }) {
   return (
     <div className="relative min-h-[100svh] w-full">
@@ -78,7 +84,8 @@ export default function CharacterSelect({ onPick, onBack }: { onPick: (id: CharI
                     style={{ background: `linear-gradient(180deg, ${c.accent}, ${c.accent}66)`, color: "#0b0c14", boxShadow: `inset 0 0 0 2px ${c.accent}, inset 0 -3px 0 rgba(0,0,0,0.35)` }}
                     onClick={() => onPick(c.id)}
                   >
-                    {c.name}로 시작
+                    {c.name}
+                    {hasBatchim(c.name) ? "으로" : "로"} 시작
                   </button>
                 </div>
               </div>
