@@ -28,8 +28,9 @@ export function globalFloor(act: ActId, floorInAct: number): number {
   return (act - 1) * FLOORS_PER_ACT + floorInAct;
 }
 
-export function potionSlotsFor(relics: string[]): number {
-  return 3 + relics.reduce((acc, id) => acc + (RELICS[id]?.potionSlots ?? 0), 0);
+/** 포션 슬롯은 최대 3칸 (유물로 늘지 않는다) */
+export function potionSlotsFor(_relics: string[]): number {
+  return 3;
 }
 
 export function createRun(char: CharId, seed = Date.now()): RunState {

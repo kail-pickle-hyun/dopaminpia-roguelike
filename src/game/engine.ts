@@ -730,6 +730,11 @@ export function usePotion(state: CombatState, index: number, targetIndex?: numbe
   }
 
   s.potions.splice(index, 1);
+  if (hasRelic(s, "extrabelt")) {
+    s.player.block += 5;
+    fx(s, "block", "player", 5);
+    log(s, "포션 파우치: 방어도 +5", "good");
+  }
   fx(s, "potion", "player", undefined, undefined, def.short);
   if (s.enemies.every((e) => e.dead)) finishWin(s);
   return s;

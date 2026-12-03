@@ -306,9 +306,11 @@ describe("포션", () => {
     assert.equal(s.potions.length, 0);
   });
 
-  it("포션 최대 슬롯은 기본 3칸", () => {
+  it("포션 최대 슬롯은 기본 3칸(유물로 늘지 않는다)", () => {
     const s = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 1);
     assert.equal(s.potionSlots, 3);
+    const withPouch = combat("mk", ["mk_shield", "mk_shield", "mk_shield", "mk_shield", "mk_shield"], ["doll"], 1, ["extrabelt"]);
+    assert.equal(withPouch.potionSlots, 3);
   });
 });
 
@@ -454,7 +456,7 @@ describe("런 진행", () => {
     assert.equal(withHeart.maxHp, run.maxHp + 14);
     assert.equal(withHeart.hp, run.hp + 14);
     const withBelt = addRelic(run, "extrabelt");
-    assert.equal(withBelt.potionSlots, 4);
+    assert.equal(withBelt.potionSlots, 3); // 포션 슬롯은 최대 3칸
   });
 
   it("휴식 회복량은 최대 HP의 30%, 침낭이면 +50%", () => {

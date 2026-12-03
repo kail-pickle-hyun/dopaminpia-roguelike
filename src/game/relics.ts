@@ -196,10 +196,9 @@ export const RELICS: Record<string, RelicDef> = {
   },
   extrabelt: {
     id: "extrabelt",
-    name: "여분 벨트",
+    name: "포션 파우치",
     rarity: "uncommon",
-    desc: "포션 슬롯 +1.",
-    potionSlots: 1,
+    desc: "포션을 사용할 때마다 방어도 +5.",
   },
   heartcontainer: {
     id: "heartcontainer",
