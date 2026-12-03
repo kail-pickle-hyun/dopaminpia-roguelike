@@ -234,7 +234,9 @@ export default function BattleScreen({
 
       {flash ? <div className="anim-flash pointer-events-none absolute inset-0 z-40 bg-white" /> : null}
 
-      <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-1 sm:px-4">
+      {/* 하단 64px은 Netlify 무료 플랜 배지(우하단 고정, 모바일 188×64)가 덮는 영역 —
+          턴 종료 버튼과 손패가 배지 아래로 들어가지 않도록 비워 둔다. */}
+      <div className="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-2 pb-[64px] sm:px-4">
         {/* 상단 바 */}
         <div data-ui="topbar" className="flex shrink-0 items-center justify-between gap-2 py-1.5">
           <div className="min-w-0 truncate text-[11px] text-white/55">{floorLabel}</div>
